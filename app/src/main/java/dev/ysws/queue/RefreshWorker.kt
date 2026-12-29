@@ -22,6 +22,8 @@ import java.util.concurrent.TimeUnit
 class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         refresh(applicationContext, notify = true, onlyDue = true)
+        // The tick chains itself; the periodic job only restarts the chain if it died (KEEP)
+        scheduleTick(applicationContext, if ("tick" in tags) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.KEEP)
         return Result.success()
     }
 
@@ -34,7 +36,7 @@ class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
             val pinged = store.pings
             val min = (keys.filter { it in pinged }.map { store.intervalFor(it) } + store.intervalMin).min()
             // A little slack so a job that wakes slightly early still counts
-            return now - store.lastCheck(site.name) >= (min * 60_000L) - 90_000L
+            return now - store.lastCheck(site.name) >= (min * 60_000L) - 30_000L
         }
 
         suspend fun refresh(ctx: Context, notify: Boolean, onlyDue: Boolean = false): List<Row> = withContext(Dispatchers.IO) {
@@ -88,12 +90,23 @@ class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
             NotificationManagerCompat.from(ctx).notify(r.key.hashCode(), n)
         }
 
+        private val NET = Constraints(requiredNetworkType = NetworkType.CONNECTED)
+
         fun schedule(ctx: Context) {
+            // Android's periodic work can't run more often than every 15 min: it stays as the safety net
             val min = Store(ctx).wakeMinutes().toLong().coerceAtLeast(15)
-            val req = PeriodicWorkRequestBuilder<RefreshWorker>(min, TimeUnit.MINUTES)
-                .setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED))
-                .build()
+            val req = PeriodicWorkRequestBuilder<RefreshWorker>(min, TimeUnit.MINUTES).setConstraints(NET).build()
             WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("refresh", ExistingPeriodicWorkPolicy.UPDATE, req)
+            scheduleTick(ctx, ExistingWorkPolicy.REPLACE)
+        }
+
+        /** For intervals under 15 min: a one-off run that re-schedules itself after each check. */
+        private fun scheduleTick(ctx: Context, policy: ExistingWorkPolicy) {
+            val wm = WorkManager.getInstance(ctx)
+            val wake = Store(ctx).wakeMinutes()
+            if (wake >= 15) { wm.cancelUniqueWork("tick"); return }
+            val req = OneTimeWorkRequestBuilder<RefreshWorker>().setInitialDelay(wake.toLong(), TimeUnit.MINUTES).setConstraints(NET).addTag("tick").build()
+            wm.enqueueUniqueWork("tick", policy, req)
         }
     }
 }

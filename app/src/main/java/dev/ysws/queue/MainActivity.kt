@@ -289,7 +289,7 @@ fun Pings(store: Store, rows: List<Row>) {
     val known = rows.filter { it.stages.isNotEmpty() }
     val keys = (known.map { it.key } + pings).distinct().sorted()
     var intervals by remember { mutableStateOf(keys.associateWith { store.intervalFor(it) }) }
-    val steps = listOf(15, 20, 30, 45, 60, 90, 120, 180, 240, 360)
+    val steps = listOf(5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360)
     fun fmt(m: Int) = if (m < 60) "$m min" else if (m % 60 == 0) "${m / 60} h" else "${m / 60}h ${m % 60}m"
     fun setPing(k: String, on: Boolean) { pings = if (on) pings + k else pings - k; store.pings = pings; RefreshWorker.schedule(ctx) }
     fun step(k: String, up: Boolean) {
@@ -336,7 +336,7 @@ fun Pings(store: Store, rows: List<Row>) {
                     Switch(checked = on, onCheckedChange = { setPing(k, it) })
                 }
                 if (on) GroupRow(first = false, last = true) {
-                    RowText("Check every", "Minutes between polls of $site for this program", Modifier.weight(1f))
+                    RowText("Check every", "Minutes between polls of $site for this program (min 5)", Modifier.weight(1f))
                     Stepper(fmt(intervals[k] ?: store.intervalFor(k)), onMinus = { step(k, false) }, onPlus = { step(k, true) })
                 }
             }
