@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.LockClock
 import androidx.compose.material.icons.outlined.RateReview
 import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Settings
@@ -55,6 +56,8 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,7 +92,7 @@ private val TABS = listOf(TabDef("Reviews", Icons.Outlined.RateReview), TabDef("
 @Composable
 fun App() {
     val ctx = LocalContext.current
-    val store = remember { Store(ctx) }
+    val store = remember { Store(ctx).also { it.bindScrapers() } }
     val scope = rememberCoroutineScope()
     var rows by remember { mutableStateOf(store.rows) }
     var updated by remember { mutableLongStateOf(store.updated) }
@@ -113,7 +116,7 @@ fun App() {
         Box(Modifier.weight(1f)) {
             when (tab) {
                 0 -> Reviews(rows.filter { it.key !in hidden }, updated, loading, ::refresh)
-                1 -> Logins(store) { refresh() }
+                1 -> Logins(store, onSetUp = { tab = 2 }) { refresh() }
                 2 -> Settings(store, rows) { hidden = store.hidden; QueueWidget.update(ctx) }
             }
         }
@@ -248,19 +251,27 @@ fun PillButton(text: String, icon: ImageVector, onClick: () -> Unit) {
 }
 
 @Composable
-fun Logins(store: Store, onBack: () -> Unit) {
+fun Logins(store: Store, onSetUp: () -> Unit, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val cs = MaterialTheme.colorScheme
     var tick by remember { mutableIntStateOf(0) }
     LifecycleResume { tick++; onBack() }
     LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        val sites = Scrapers.SITES.filter { it.configured }
         item { SectionHeader("Accounts", first = true) }
-        itemsIndexed(Scrapers.SITES, key = { _, s -> s.name }) { i, s ->
+        if (sites.isEmpty()) item {
+            GroupRow(first = true, last = true, onClick = onSetUp) {
+                Icon(Icons.Outlined.Language, null, tint = cs.onSurfaceVariant)
+                RowText("No sites yet", "Add their addresses in Settings → Sites", Modifier.weight(1f))
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = cs.onSurfaceVariant)
+            }
+        }
+        itemsIndexed(sites, key = { _, s -> s.name }) { i, s ->
             val signedIn = remember(tick) {
                 if (s.name == "Terra") !store.terraToken.isNullOrBlank()
                 else !CookieManager.getInstance().getCookie(s.loginUrl).isNullOrBlank()
             }
-            GroupRow(first = i == 0, last = i == Scrapers.SITES.lastIndex,
+            GroupRow(first = i == 0, last = i == sites.lastIndex,
                 onClick = { ctx.startActivity(Intent(ctx, LoginActivity::class.java).putExtra("url", s.openUrl)) }) {
                 Icon(if (signedIn) Icons.Outlined.CheckCircle else Icons.AutoMirrored.Rounded.Login, null,
                     tint = if (signedIn) cs.primary else cs.onSurfaceVariant)
@@ -389,6 +400,7 @@ fun Settings(store: Store, rows: List<Row>, onHiddenChanged: () -> Unit) {
         "notifications" -> SubPage("Notifications", { page = null }) { Pings(store, rows) }
         "homepage" -> SubPage("Homepage", { page = null }) { Homepage(store, rows, onHiddenChanged) }
         "updates" -> SubPage("Updates", { page = null }) { Updates(store) }
+        "sites" -> SubPage("Sites", { page = null }) { Sites(store) }
         else -> {
             val cs = MaterialTheme.colorScheme
             val shown = rows.map { it.key }.distinct().count { it !in store.hidden }
@@ -396,7 +408,15 @@ fun Settings(store: Store, rows: List<Row>, onHiddenChanged: () -> Unit) {
             LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 item { SectionHeader("Settings", first = true) }
                 item {
-                    GroupRow(first = true, last = false, onClick = { page = "notifications" }) {
+                    val n = Scrapers.SITES.count { it.configured }
+                    GroupRow(first = true, last = false, onClick = { page = "sites" }) {
+                        Icon(Icons.Outlined.Language, null, tint = cs.onSurfaceVariant)
+                        RowText("Sites", if (n == 0) "Add the review sites you use" else "$n of ${Scrapers.SITES.size} set up", Modifier.weight(1f))
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = cs.onSurfaceVariant)
+                    }
+                }
+                item {
+                    GroupRow(first = false, last = false, onClick = { page = "notifications" }) {
                         Icon(Icons.Outlined.NotificationsActive, null, tint = cs.onSurfaceVariant)
                         RowText("Notifications", "${store.pings.size} pinged · check intervals", Modifier.weight(1f))
                         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = cs.onSurfaceVariant)
@@ -463,6 +483,32 @@ fun Homepage(store: Store, rows: List<Row>, onChanged: () -> Unit) {
     }
 }
 
+
+/** Where each review site lives. Nothing is built in: the user types each address (kept only on this device). */
+@Composable
+fun Sites(store: Store) {
+    val cs = MaterialTheme.colorScheme
+    val fields = Scrapers.SITES.flatMap { listOfNotNull(it.name, it.extra) }
+    val values = remember { mutableStateMapOf<String, String>().apply { fields.forEach { put(it, store.siteUrl(it) ?: "") } } }
+    LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item { SectionHeader("Site addresses", first = true) }
+        items(fields, key = { it }) { f ->
+            OutlinedTextField(
+                value = values[f] ?: "",
+                onValueChange = { values[f] = it; store.setSiteUrl(f, it) },
+                label = { Text(f) },
+                placeholder = { Text(if (f == Scrapers.TERRA_API) "API base URL" else "https://…") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        item {
+            Text("Leave a site blank to skip it. Addresses stay on this device. After adding one, sign in to it from Logins.",
+                style = MaterialTheme.typography.bodySmall, color = cs.outline, modifier = Modifier.padding(12.dp, 10.dp))
+        }
+    }
+}
 
 /** Self-update settings: current version, auto-update switch, check now. */
 @Composable
