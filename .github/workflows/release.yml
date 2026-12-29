@@ -39,9 +39,8 @@ jobs:
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
             { echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"; echo "KEY_ALIAS=$KEY_ALIAS"; echo "KEY_PASSWORD=$KEY_PASSWORD"; } >> "$GITHUB_ENV"
           else
-            # No secrets: use the repo's fixed key, so every release installs over the last one
-            cp signing/release.jks "$RUNNER_TEMP/release.jks"
-            { echo "KEYSTORE_PASSWORD=ysws-queue"; echo "KEY_ALIAS=release"; echo "KEY_PASSWORD=ysws-queue"; } >> "$GITHUB_ENV"
+            echo "::error::KEYSTORE_BASE64 secret is not set; refusing to sign with an unknown key"
+            exit 1
           fi
           echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
