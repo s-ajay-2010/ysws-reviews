@@ -17,12 +17,9 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-/**
- * Self-update from GitHub releases: check, download, hand to PackageInstaller.
- * The source repo stays private; CI also publishes each APK to a public, releases-only repo, which is what this reads.
- */
+/** Self-update from the repo's GitHub releases: check, download, hand to PackageInstaller. */
 object Updater {
-    private const val API = "https://api.github.com/repos/s-ajay-2010/ysws-queue-releases/releases/latest"
+    private const val API = "https://api.github.com/repos/s-ajay-2010/ysws-reviews/releases/latest"
     private const val CHANNEL = "updates"
 
     data class Release(val tag: String, val code: Long, val apkUrl: String)
