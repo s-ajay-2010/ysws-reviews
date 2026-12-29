@@ -36,6 +36,7 @@ class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
                 Scrapers.SITES.map { s -> async { Scrapers.run(s, prev) } }.awaitAll().flatten()
             }
             store.rows = rows
+            QueueWidget.update(ctx)
             if (notify) ping(ctx, store, prev, rows)
             rows
         }
