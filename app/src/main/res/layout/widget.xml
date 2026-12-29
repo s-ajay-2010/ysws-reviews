@@ -20,55 +20,7 @@
                 android:textColor="@color/w_dim" android:textSize="11sp" android:fontFamily="@font/rubik" android:alpha="0.7"/>
         </LinearLayout>
     </LinearLayout>
-    <LinearLayout android:id="@+id/list" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-        android:orientation="vertical" android:layout_marginTop="8dp">
-        <LinearLayout android:id="@+id/r0" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="2dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="7dp" android:paddingBottom="7dp"
-            android:gravity="center_vertical" android:visibility="gone" android:background="@drawable/row_mid">
-            <TextView android:id="@+id/n0" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-                android:textColor="@color/w_on" android:textSize="13sp" android:fontFamily="@font/rubik" android:maxLines="1" android:ellipsize="end"/>
-            <TextView android:id="@+id/c0" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:textColor="@color/w_primary" android:textSize="14sp" android:fontFamily="@font/rubik" android:textFontWeight="500"/>
-        </LinearLayout>
-        <LinearLayout android:id="@+id/r1" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="2dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="7dp" android:paddingBottom="7dp"
-            android:gravity="center_vertical" android:visibility="gone" android:background="@drawable/row_mid">
-            <TextView android:id="@+id/n1" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-                android:textColor="@color/w_on" android:textSize="13sp" android:fontFamily="@font/rubik" android:maxLines="1" android:ellipsize="end"/>
-            <TextView android:id="@+id/c1" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:textColor="@color/w_primary" android:textSize="14sp" android:fontFamily="@font/rubik" android:textFontWeight="500"/>
-        </LinearLayout>
-        <LinearLayout android:id="@+id/r2" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="2dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="7dp" android:paddingBottom="7dp"
-            android:gravity="center_vertical" android:visibility="gone" android:background="@drawable/row_mid">
-            <TextView android:id="@+id/n2" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-                android:textColor="@color/w_on" android:textSize="13sp" android:fontFamily="@font/rubik" android:maxLines="1" android:ellipsize="end"/>
-            <TextView android:id="@+id/c2" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:textColor="@color/w_primary" android:textSize="14sp" android:fontFamily="@font/rubik" android:textFontWeight="500"/>
-        </LinearLayout>
-        <LinearLayout android:id="@+id/r3" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="2dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="7dp" android:paddingBottom="7dp"
-            android:gravity="center_vertical" android:visibility="gone" android:background="@drawable/row_mid">
-            <TextView android:id="@+id/n3" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-                android:textColor="@color/w_on" android:textSize="13sp" android:fontFamily="@font/rubik" android:maxLines="1" android:ellipsize="end"/>
-            <TextView android:id="@+id/c3" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:textColor="@color/w_primary" android:textSize="14sp" android:fontFamily="@font/rubik" android:textFontWeight="500"/>
-        </LinearLayout>
-        <LinearLayout android:id="@+id/r4" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="2dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="7dp" android:paddingBottom="7dp"
-            android:gravity="center_vertical" android:visibility="gone" android:background="@drawable/row_mid">
-            <TextView android:id="@+id/n4" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-                android:textColor="@color/w_on" android:textSize="13sp" android:fontFamily="@font/rubik" android:maxLines="1" android:ellipsize="end"/>
-            <TextView android:id="@+id/c4" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:textColor="@color/w_primary" android:textSize="14sp" android:fontFamily="@font/rubik" android:textFontWeight="500"/>
-        </LinearLayout>
-        <LinearLayout android:id="@+id/r5" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="2dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="7dp" android:paddingBottom="7dp"
-            android:gravity="center_vertical" android:visibility="gone" android:background="@drawable/row_mid">
-            <TextView android:id="@+id/n5" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-                android:textColor="@color/w_on" android:textSize="13sp" android:fontFamily="@font/rubik" android:maxLines="1" android:ellipsize="end"/>
-            <TextView android:id="@+id/c5" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:textColor="@color/w_primary" android:textSize="14sp" android:fontFamily="@font/rubik" android:textFontWeight="500"/>
-        </LinearLayout>
-    </LinearLayout>
+    <ListView android:id="@+id/list" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:layout_marginTop="8dp" android:divider="@null" android:dividerHeight="2dp"
+        android:scrollbars="none" android:listSelector="@android:color/transparent"/>
 </LinearLayout>
