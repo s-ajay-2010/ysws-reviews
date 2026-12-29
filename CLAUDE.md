@@ -11,7 +11,9 @@ Android review-queue tracker for Hack Club YSWS programs, ported from the deskto
   - `Store.kt` — SharedPreferences: cached rows, pings, per-program intervals, hidden YSWS, widget picks, auto-update.
   - `RefreshWorker.kt` — WorkManager: 15-min periodic safety net + self-chaining one-off "tick" for intervals < 15 min;
     only fetches sites that are due; posts change notifications.
-  - `MainActivity.kt` / `Theme.kt` — Caelestia-style UI (Material You colours, Rubik, grouped rows). Tabs: Reviews, Logins, Settings
+  - `MainActivity.kt` / `Theme.kt` — Caelestia-style UI: the desktop shell's scheme (`CaelestiaScheme`, from
+    `~/.local/state/caelestia/scheme.json`) or Material You (Settings → Appearance), Rubik, the shell's rounding/spacing/motion
+    (`Tokens`), queue cards like the desktop `ReviewsTab.qml`. Tabs: Reviews, Logins, Settings
     (Settings → Notifications / Homepage / Updates sub-pages).
   - `QueueWidget.kt` — three widgets: Programs (`QueueWidget`), Sites (`SitesWidget`), One YSWS (`SingleWidget`, picked in
     `WidgetConfigActivity.kt`); rows come from the `WidgetRows` RemoteViewsService.

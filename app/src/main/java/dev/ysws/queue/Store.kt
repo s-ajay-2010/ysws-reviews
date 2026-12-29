@@ -61,6 +61,11 @@ class Store(ctx: Context) {
         putMap("site_urls", map("site_urls").apply { if (v == null) remove(name) else put(name, v) })
     }
 
+    /** "caelestia" = the desktop shell's scheme, "wallpaper" = Material You from the phone's wallpaper. */
+    var palette: String
+        get() = p.getString("palette", "caelestia")!!
+        set(v) { p.edit().putString("palette", v).apply() }
+
     var autoUpdate: Boolean
         get() = p.getBoolean("auto_update", true)
         set(v) { p.edit().putBoolean("auto_update", v).apply() }
