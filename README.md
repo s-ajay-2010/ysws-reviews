@@ -1,9 +1,9 @@
 # YSWS Queue
 
-Android tracker for your Hack Club YSWS review queues (Ari, URI, Thesis, cont.d, Terra, Shipmas), ported from the desktop `ysws-reviews` script.
+Android tracker for your Hack Club YSWS review queues (Ari), ported from the desktop `ysws-reviews` script.
 
 - **Reviews**: pending count per program, split by stage. Tap a card to open the site.
-- **Logins**: sign in to each site in-app once; scraping reuses those cookies (Terra: its localStorage token).
+- **Logins**: set the site's address in Settings → Sites, sign in once in-app; scraping reuses those cookies.
 - **Pings**: pick which programs notify you when their queue changes (or only grows), and how often to check (15m–3h).
 
 ## Releases

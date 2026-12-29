@@ -5,9 +5,9 @@ Android review-queue tracker for Hack Club YSWS programs, ported from the deskto
 
 ## Layout
 - `app/src/main/java/dev/ysws/queue/`
-  - `Scrapers.kt` — per-site scrapers (Ari, URI, Thesis, cont.d, Terra, Shipmas). No site addresses are in the code:
-    the user enters each base URL (and Terra's API URL) in Settings → Sites; `Store.siteUrl` keeps them. Blank = skipped. Cookies come from the in-app WebView
-    (`CookieManager`); Terra uses the `terra_auth_token` localStorage value saved by `LoginActivity`.
+  - `Scrapers.kt` — the Ari scraper (the only site in this public repo; the full multi-site, hard-coded version lives in the
+    private `s-ajay-2010/ysws-reviews-private`). No address is in the code: the user enters it in Settings → Sites;
+    `Store.siteUrl` keeps it. Blank = skipped. Cookies come from the in-app WebView (`CookieManager`).
   - `Store.kt` — SharedPreferences: cached rows, pings, per-program intervals, hidden YSWS, widget picks, auto-update.
   - `RefreshWorker.kt` — WorkManager: 15-min periodic safety net + self-chaining one-off "tick" for intervals < 15 min;
     only fetches sites that are due; posts change notifications.

@@ -4,7 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Cached rows, Terra token and ping settings, in SharedPreferences. */
+/** Cached rows, site URLs and ping settings, in SharedPreferences. */
 class Store(ctx: Context) {
     private val p = ctx.getSharedPreferences("ysws", Context.MODE_PRIVATE)
 
@@ -16,10 +16,6 @@ class Store(ctx: Context) {
         set(v) { p.edit().putString("rows", JSONArray().apply { v.forEach { put(it.toJson()) } }.toString()).putLong("updated", System.currentTimeMillis()).apply() }
 
     val updated get() = p.getLong("updated", 0)
-
-    var terraToken: String?
-        get() = p.getString("terra_token", null)
-        set(v) { p.edit().putString("terra_token", v).apply() }
 
     /** Program keys ("Site/Program") that ping when their queue changes. */
     var pings: Set<String>
@@ -58,7 +54,7 @@ class Store(ctx: Context) {
     fun widgetKey(id: Int): String? = map("widget_keys").optString("$id").ifEmpty { null }
     fun setWidgetKey(id: Int, key: String?) = putMap("widget_keys", map("widget_keys").apply { if (key == null) remove("$id") else put("$id", key) })
 
-    /** Base URL the user entered for a site (or an extra endpoint like "Terra API"); none are built in. */
+    /** Base URL the user entered for a site; none are built in. */
     fun siteUrl(name: String): String? = map("site_urls").optString(name).ifEmpty { null }
     fun setSiteUrl(name: String, url: String?) {
         val v = normalizeUrl(url)
@@ -73,9 +69,8 @@ class Store(ctx: Context) {
         get() = p.getLong("last_update_check", 0)
         set(v) { p.edit().putLong("last_update_check", v).apply() }
 
-    /** Point the scrapers at this store's sign-in token and site URLs. */
+    /** Point the scrapers at this store's site URLs. */
     fun bindScrapers() {
-        Scrapers.terraToken = { terraToken }
         Scrapers.urls = { siteUrl(it) }
     }
 }

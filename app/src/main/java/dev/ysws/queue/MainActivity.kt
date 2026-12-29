@@ -267,10 +267,7 @@ fun Logins(store: Store, onSetUp: () -> Unit, onBack: () -> Unit) {
             }
         }
         itemsIndexed(sites, key = { _, s -> s.name }) { i, s ->
-            val signedIn = remember(tick) {
-                if (s.name == "Terra") !store.terraToken.isNullOrBlank()
-                else !CookieManager.getInstance().getCookie(s.loginUrl).isNullOrBlank()
-            }
+            val signedIn = remember(tick) { !CookieManager.getInstance().getCookie(s.loginUrl).isNullOrBlank() }
             GroupRow(first = i == 0, last = i == sites.lastIndex,
                 onClick = { ctx.startActivity(Intent(ctx, LoginActivity::class.java).putExtra("url", s.openUrl)) }) {
                 Icon(if (signedIn) Icons.Outlined.CheckCircle else Icons.AutoMirrored.Rounded.Login, null,
@@ -286,7 +283,7 @@ fun Logins(store: Store, onSetUp: () -> Unit, onBack: () -> Unit) {
         item { SectionHeader("Session") }
         item {
             GroupRow(first = true, last = true, onClick = {
-                CookieManager.getInstance().removeAllCookies(null); store.terraToken = null; tick++
+                CookieManager.getInstance().removeAllCookies(null); tick++
             }) {
                 Icon(Icons.AutoMirrored.Rounded.Logout, null, tint = cs.error)
                 RowText("Sign out of all", "Clears every site's cookies", Modifier.weight(1f))
@@ -488,7 +485,7 @@ fun Homepage(store: Store, rows: List<Row>, onChanged: () -> Unit) {
 @Composable
 fun Sites(store: Store) {
     val cs = MaterialTheme.colorScheme
-    val fields = Scrapers.SITES.flatMap { listOfNotNull(it.name, it.extra) }
+    val fields = Scrapers.SITES.map { it.name }
     val values = remember { mutableStateMapOf<String, String>().apply { fields.forEach { put(it, store.siteUrl(it) ?: "") } } }
     LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { SectionHeader("Site addresses", first = true) }
@@ -497,7 +494,7 @@ fun Sites(store: Store) {
                 value = values[f] ?: "",
                 onValueChange = { values[f] = it; store.setSiteUrl(f, it) },
                 label = { Text(f) },
-                placeholder = { Text(if (f == Scrapers.TERRA_API) "API base URL" else "https://…") },
+                placeholder = { Text("https://…") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
                 modifier = Modifier.fillMaxWidth(),
