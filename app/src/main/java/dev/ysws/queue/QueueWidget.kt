@@ -16,6 +16,9 @@ import androidx.work.WorkManager
 import java.text.DateFormat
 import java.util.Date
 
+/** A widget list entry: a site heading, or one program in that site's group. */
+data class WidgetItem(val head: Boolean, val name: String, val count: Int?, val first: Boolean = false, val last: Boolean = false)
+
 /** Caelestia-style home screen widget: header, big total, scrollable grouped per-site rows. */
 class QueueWidget : AppWidgetProvider() {
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) = update(ctx)
@@ -28,11 +31,18 @@ class QueueWidget : AppWidgetProvider() {
     companion object {
         private const val REFRESH = "dev.ysws.queue.WIDGET_REFRESH"
 
-        /** Shown rows, one per site: its total, or null when it couldn't load. */
-        fun sites(store: Store): List<Pair<String, Int?>> {
+        /** Shown programs grouped by site; a site with one same-named program is a single row with no heading. */
+        fun items(store: Store): List<WidgetItem> {
             val hidden = store.hidden
-            return store.rows.filter { it.key !in hidden }.groupBy { it.site }.map { (site, list) ->
-                site to if (list.any { it.error != null }) null else list.sumOf { it.pending.coerceAtLeast(0) }
+            return store.rows.filter { it.key !in hidden }.groupBy { it.site }.flatMap { (site, list) ->
+                fun n(r: Row) = if (r.error != null) null else r.pending.coerceAtLeast(0)
+                if (list.size == 1 && list[0].program == site) listOf(WidgetItem(false, site, n(list[0]), first = true, last = true))
+                else {
+                    val total = if (list.any { it.error != null }) null else list.sumOf { it.pending.coerceAtLeast(0) }
+                    listOf(WidgetItem(true, site, total)) + list.mapIndexed { i, r ->
+                        WidgetItem(false, r.program, n(r), first = i == 0, last = i == list.lastIndex)
+                    }
+                }
             }
         }
 
@@ -71,26 +81,34 @@ class QueueWidget : AppWidgetProvider() {
 /** Feeds the widget's scrollable site list. */
 class WidgetRows : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = object : RemoteViewsFactory {
-        private var items = emptyList<Pair<String, Int?>>()
+        private var items = emptyList<WidgetItem>()
         private val ctx = applicationContext
         override fun onCreate() {}
-        override fun onDataSetChanged() { items = QueueWidget.sites(Store(ctx)) }
+        override fun onDataSetChanged() { items = QueueWidget.items(Store(ctx)) }
         override fun onDestroy() {}
         override fun getCount() = items.size
-        override fun getViewTypeCount() = 1
+        override fun getViewTypeCount() = 2
         override fun getItemId(i: Int) = i.toLong()
         override fun hasStableIds() = false
         override fun getLoadingView(): RemoteViews? = null
         override fun getViewAt(i: Int): RemoteViews {
-            val (site, n) = items[i]
+            val e = items[i]
+            val n = e.count
+            if (e.head) {
+                val v = RemoteViews(ctx.packageName, R.layout.widget_head)
+                v.setTextViewText(R.id.name, e.name)
+                v.setTextViewText(R.id.num, n?.toString() ?: "!")
+                v.setOnClickFillInIntent(R.id.row, Intent())
+                return v
+            }
             val v = RemoteViews(ctx.packageName, R.layout.widget_row)
             v.setInt(R.id.row, "setBackgroundResource", when {
-                items.size == 1 -> R.drawable.row_single
-                i == 0 -> R.drawable.row_first
-                i == items.lastIndex -> R.drawable.row_last
+                e.first && e.last -> R.drawable.row_single
+                e.first -> R.drawable.row_first
+                e.last -> R.drawable.row_last
                 else -> R.drawable.row_mid
             })
-            v.setTextViewText(R.id.name, site)
+            v.setTextViewText(R.id.name, e.name)
             v.setTextViewText(R.id.num, n?.toString() ?: "!")
             v.setTextColor(R.id.num, ContextCompat.getColor(ctx, when {
                 n == null -> R.color.w_error; n > 0 -> R.color.w_primary; else -> R.color.w_dim
