@@ -133,7 +133,8 @@ fun TopTabs(selected: Int, onSelect: (Int) -> Unit) {
     }
 }
 
-private fun open(ctx: Context, url: String) = ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+/** Opens the site inside the app, on the same WebView session the scraper uses, so you can sign in there. */
+private fun open(ctx: Context, url: String) = ctx.startActivity(Intent(ctx, LoginActivity::class.java).putExtra("url", url))
 
 @Composable
 fun Reviews(rows: List<Row>, updated: Long, loading: Boolean, refresh: () -> Unit) {
@@ -280,15 +281,22 @@ fun Pings(store: Store, rows: List<Row>) {
     var interval by remember { mutableIntStateOf(store.intervalMin) }
     val known = rows.filter { it.stages.isNotEmpty() }
     val keys = (known.map { it.key } + pings).distinct().sorted()
-    val steps = listOf(15, 30, 60, 120, 180)
-    fun fmt(m: Int) = if (m < 60) "$m min" else "${m / 60} h"
+    var intervals by remember { mutableStateOf(keys.associateWith { store.intervalFor(it) }) }
+    val steps = listOf(15, 20, 30, 45, 60, 90, 120, 180, 240, 360)
+    fun fmt(m: Int) = if (m < 60) "$m min" else if (m % 60 == 0) "${m / 60} h" else "${m / 60}h ${m % 60}m"
+    fun setPing(k: String, on: Boolean) { pings = if (on) pings + k else pings - k; store.pings = pings; RefreshWorker.schedule(ctx) }
+    fun step(k: String, up: Boolean) {
+        val cur = intervals[k] ?: store.intervalFor(k)
+        val next = (if (up) steps.firstOrNull { it > cur } else steps.lastOrNull { it < cur }) ?: return
+        store.setIntervalFor(k, next); intervals = intervals + (k to next); RefreshWorker.schedule(ctx)
+    }
 
     LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item { SectionHeader("General", first = true) }
         item {
             GroupRow(first = true, last = false) {
                 Icon(Icons.Outlined.Schedule, null, tint = cs.onSurfaceVariant)
-                RowText("Check every", "How often queues are polled in the background", Modifier.weight(1f))
+                RowText("Default check", "Polling for programs without their own interval", Modifier.weight(1f))
                 Stepper(fmt(interval),
                     onMinus = { steps.lastOrNull { it < interval }?.let { interval = it; store.intervalMin = it; RefreshWorker.schedule(ctx) } },
                     onPlus = { steps.firstOrNull { it > interval }?.let { interval = it; store.intervalMin = it; RefreshWorker.schedule(ctx) } })
@@ -306,14 +314,24 @@ fun Pings(store: Store, rows: List<Row>) {
             Text("Sign in and refresh to list your YSWS programs.", style = MaterialTheme.typography.bodySmall, color = cs.outline,
                 modifier = Modifier.padding(12.dp))
         }
+        // One small group per YSWS, like Caelestia: notify toggle, then (while on) its own poll interval
         itemsIndexed(keys, key = { _, k -> k }) { i, k ->
             val r = known.firstOrNull { it.key == k }
             val (site, prog) = k.split("/", limit = 2).let { p -> p[0] to p.getOrElse(1) { p[0] } }
-            GroupRow(first = i == 0, last = i == keys.lastIndex,
-                onClick = { pings = if (k in pings) pings - k else pings + k; store.pings = pings }) {
-                RowText(if (site == prog) site else "$site · $prog",
-                    r?.stages?.joinToString(" · ") { "${it.name} ${it.count}" }, Modifier.weight(1f))
-                Switch(checked = k in pings, onCheckedChange = { pings = if (it) pings + k else pings - k; store.pings = pings })
+            val on = k in pings
+            Column(Modifier.padding(top = if (i == 0) 0.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                GroupRow(first = true, last = false) {
+                    RowText(if (site == prog) site else "$site · $prog",
+                        r?.stages?.joinToString(" · ") { "${it.name} ${it.count}" } ?: r?.error, Modifier.weight(1f))
+                }
+                GroupRow(first = false, last = !on, onClick = { setPing(k, !on) }) {
+                    RowText("Notify on new ships", "Notification when its pending count changes", Modifier.weight(1f))
+                    Switch(checked = on, onCheckedChange = { setPing(k, it) })
+                }
+                if (on) GroupRow(first = false, last = true) {
+                    RowText("Check every", "Minutes between polls of $site for this program", Modifier.weight(1f))
+                    Stepper(fmt(intervals[k] ?: store.intervalFor(k)), onMinus = { step(k, false) }, onPlus = { step(k, true) })
+                }
             }
         }
     }

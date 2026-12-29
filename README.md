@@ -9,6 +9,5 @@ Android tracker for your Hack Club YSWS review queues (Ari, URI, Thesis, cont.d,
 ## Releases
 GitHub Actions builds the APK on every push to `main` (or a `v*` tag) and publishes it as a release.
 
-For stable signing (so updates install over the old app), run `scripts/setup-signing.sh` once (needs `gh` and a JDK), or add these repo secrets yourself:
-`KEYSTORE_BASE64` (base64 of a .jks), `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
-Without them each build uses a throwaway key and you must uninstall before updating.
+Releases are signed with the fixed key in `signing/release.jks` (this repo is private), so each new APK installs over the old one and keeps your logins.
+To use your own key instead, set the `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` secrets (or run `scripts/setup-signing.sh`).

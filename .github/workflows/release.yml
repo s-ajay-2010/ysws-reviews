@@ -39,10 +39,9 @@ jobs:
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
             { echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"; echo "KEY_ALIAS=$KEY_ALIAS"; echo "KEY_PASSWORD=$KEY_PASSWORD"; } >> "$GITHUB_ENV"
           else
-            echo "::warning::No KEYSTORE_BASE64 secret: signing with a throwaway key, so each release needs an uninstall first."
-            keytool -genkeypair -keystore "$RUNNER_TEMP/release.jks" -storepass android -keypass android \
-              -alias release -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=YSWS Queue"
-            { echo "KEYSTORE_PASSWORD=android"; echo "KEY_ALIAS=release"; echo "KEY_PASSWORD=android"; } >> "$GITHUB_ENV"
+            # No secrets: use the repo's fixed key, so every release installs over the last one
+            cp signing/release.jks "$RUNNER_TEMP/release.jks"
+            { echo "KEYSTORE_PASSWORD=ysws-queue"; echo "KEY_ALIAS=release"; echo "KEY_PASSWORD=ysws-queue"; } >> "$GITHUB_ENV"
           fi
           echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 

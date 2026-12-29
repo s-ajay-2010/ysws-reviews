@@ -2,6 +2,7 @@ package dev.ysws.queue
 
 import android.content.Context
 import org.json.JSONArray
+import org.json.JSONObject
 
 /** Cached rows, Terra token and ping settings, in SharedPreferences. */
 class Store(ctx: Context) {
@@ -33,4 +34,18 @@ class Store(ctx: Context) {
     var intervalMin: Int
         get() = p.getInt("interval", 15)
         set(v) { p.edit().putInt("interval", v).apply() }
+
+    /** Per-program "Check every" minutes (Caelestia's per-YSWS poll interval); unset = intervalMin. */
+    fun intervalFor(key: String): Int = map("intervals").optInt(key, intervalMin)
+    fun setIntervalFor(key: String, min: Int) = putMap("intervals", map("intervals").put(key, min))
+
+    /** When each site was last fetched in the background. */
+    fun lastCheck(site: String): Long = map("last_check").optLong(site, 0)
+    fun setLastCheck(site: String, t: Long) = putMap("last_check", map("last_check").put(site, t))
+
+    private fun map(k: String) = runCatching { JSONObject(p.getString(k, "{}")!!) }.getOrDefault(JSONObject())
+    private fun putMap(k: String, o: JSONObject) { p.edit().putString(k, o.toString()).apply() }
+
+    /** How often the background job must wake: the shortest interval any program asks for. */
+    fun wakeMinutes(): Int = (pings.map { intervalFor(it) } + intervalMin).min()
 }

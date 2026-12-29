@@ -21,20 +21,36 @@ import java.util.concurrent.TimeUnit
 
 class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
-        refresh(applicationContext, notify = true)
+        refresh(applicationContext, notify = true, onlyDue = true)
         return Result.success()
     }
 
     companion object {
         private const val CHANNEL = "queue"
 
-        suspend fun refresh(ctx: Context, notify: Boolean): List<Row> = withContext(Dispatchers.IO) {
+        /** Site is due when any of its programs' interval (own if pinged, else the default) has passed. */
+        private fun due(store: Store, site: Site, prev: List<Row>, now: Long): Boolean {
+            val keys = prev.filter { it.site == site.name }.map { it.key }
+            val pinged = store.pings
+            val min = (keys.filter { it in pinged }.map { store.intervalFor(it) } + store.intervalMin).min()
+            // A little slack so a job that wakes slightly early still counts
+            return now - store.lastCheck(site.name) >= (min * 60_000L) - 90_000L
+        }
+
+        suspend fun refresh(ctx: Context, notify: Boolean, onlyDue: Boolean = false): List<Row> = withContext(Dispatchers.IO) {
             val store = Store(ctx)
             Scrapers.terraToken = { store.terraToken }
             val prev = store.rows
-            val rows = coroutineScope {
-                Scrapers.SITES.map { s -> async { Scrapers.run(s, prev) } }.awaitAll().flatten()
+            val now = System.currentTimeMillis()
+            val sites = if (onlyDue) Scrapers.SITES.filter { due(store, it, prev, now) } else Scrapers.SITES
+            if (sites.isEmpty()) return@withContext prev
+            val fresh = coroutineScope {
+                sites.map { s -> async { Scrapers.run(s, prev) } }.awaitAll().flatten()
             }
+            sites.forEach { store.setLastCheck(it.name, now) }
+            val names = sites.map { it.name }.toSet()
+            // Keep untouched sites' rows, in the usual site order
+            val rows = (prev.filter { it.site !in names } + fresh).sortedBy { r -> Scrapers.SITES.indexOfFirst { it.name == r.site } }
             store.rows = rows
             QueueWidget.update(ctx)
             if (notify) ping(ctx, store, prev, rows)
@@ -58,7 +74,8 @@ class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
                 android.os.Build.VERSION.SDK_INT >= 33) return
             val nm = ctx.getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(NotificationChannel(CHANNEL, "Queue updates", NotificationManager.IMPORTANCE_DEFAULT))
-            val pi = PendingIntent.getActivity(ctx, r.key.hashCode(), Intent(Intent.ACTION_VIEW, Uri.parse(r.url)), PendingIntent.FLAG_IMMUTABLE)
+            val pi = PendingIntent.getActivity(ctx, r.key.hashCode(),
+                Intent(ctx, LoginActivity::class.java).putExtra("url", r.url), PendingIntent.FLAG_IMMUTABLE)
             val title = if (r.site == r.program) r.site else "${r.site} · ${r.program}"
             val detail = r.stages.joinToString(" · ") { "${it.name} ${it.count}" }
             val n = NotificationCompat.Builder(ctx, CHANNEL)
@@ -72,7 +89,7 @@ class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
         }
 
         fun schedule(ctx: Context) {
-            val min = Store(ctx).intervalMin.toLong().coerceAtLeast(15)
+            val min = Store(ctx).wakeMinutes().toLong().coerceAtLeast(15)
             val req = PeriodicWorkRequestBuilder<RefreshWorker>(min, TimeUnit.MINUTES)
                 .setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED))
                 .build()
