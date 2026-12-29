@@ -42,11 +42,11 @@ class QueueWidget : AppWidgetProvider() {
 
             val v = RemoteViews(ctx.packageName, R.layout.widget)
             v.setTextViewText(R.id.count, if (rows.isEmpty()) "–" else "$total")
-            v.setTextViewText(R.id.label, if (total == 1) "pending review" else "pending reviews")
+            v.setTextViewText(R.id.label, "waiting in total")
             v.setTextViewText(R.id.sites, sites)
             v.setViewVisibility(R.id.sites, if (sites.isEmpty()) View.GONE else View.VISIBLE)
             v.setTextViewText(R.id.updated, if (store.updated > 0)
-                "Updated " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(store.updated)) else "Open the app to sign in")
+                "updated " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(store.updated)) else "Open the app to sign in")
             v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(ctx, 0,
                 Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
             v.setOnClickPendingIntent(R.id.refresh, PendingIntent.getBroadcast(ctx, 1,

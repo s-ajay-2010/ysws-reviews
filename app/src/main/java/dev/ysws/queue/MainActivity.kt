@@ -1,6 +1,7 @@
 package dev.ysws.queue
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -8,19 +9,48 @@ import android.os.Bundle
 import android.webkit.CookieManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Login
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.LockClock
+import androidx.compose.material.icons.outlined.RateReview
+import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -29,17 +59,21 @@ import java.util.Date
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 33)
             registerForActivityResult(ActivityResultContracts.RequestPermission()) {}.launch(Manifest.permission.POST_NOTIFICATIONS)
         RefreshWorker.schedule(this)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = androidx.compose.ui.graphics.Color(0xFFEC3750))) {
-                Surface(Modifier.fillMaxSize()) { App() }
+            CaelestiaTheme {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { App() }
             }
         }
     }
 }
+
+private data class TabDef(val label: String, val icon: ImageVector)
+private val TABS = listOf(TabDef("Reviews", Icons.Outlined.RateReview), TabDef("Logins", Icons.Outlined.Key), TabDef("Pings", Icons.Outlined.NotificationsActive))
 
 @Composable
 fun App() {
@@ -63,77 +97,139 @@ fun App() {
     LaunchedEffect(Unit) { refresh() }
 
     Column(Modifier.fillMaxSize().systemBarsPadding()) {
-        TabRow(selectedTabIndex = tab) {
-            listOf("Reviews", "Logins", "Pings").forEachIndexed { i, t ->
-                Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) })
-            }
-        }
-        when (tab) {
-            0 -> Queue(rows, updated, loading, ::refresh)
-            1 -> Logins(store) { refresh() }
-            2 -> Pings(store, rows)
-        }
-    }
-}
-
-private fun open(ctx: android.content.Context, url: String) =
-    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-
-@Composable
-fun Queue(rows: List<Row>, updated: Long, loading: Boolean, refresh: () -> Unit) {
-    val ctx = LocalContext.current
-    val total = rows.filter { it.error == null }.sumOf { it.pending.coerceAtLeast(0) }
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("$total pending", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                if (updated > 0) Text("Updated " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(updated)),
-                    style = MaterialTheme.typography.bodySmall)
-            }
-            if (loading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-            else TextButton(onClick = refresh) { Text("Refresh") }
-        }
-        LazyColumn(contentPadding = PaddingValues(12.dp, 0.dp, 12.dp, 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            rows.groupBy { it.site }.forEach { (site, list) ->
-                item(key = "h$site") { Text(site, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(4.dp, 8.dp, 0.dp, 0.dp)) }
-                items(list, key = { it.key }) { r -> Card(r) { open(ctx, r.url) } }
+        TopTabs(tab) { tab = it }
+        Box(Modifier.weight(1f)) {
+            when (tab) {
+                0 -> Reviews(rows, updated, loading, ::refresh)
+                1 -> Logins(store) { refresh() }
+                2 -> Pings(store, rows)
             }
         }
     }
 }
 
+/** Caelestia dashboard tabs: icon over label, a short rounded indicator under the active one, divider below. */
 @Composable
-fun Card(r: Row, onOpen: () -> Unit) {
-    ElevatedCard(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
-        if (r.error != null && r.stages.isEmpty()) {
-            // Couldn't load: heading and Open site only
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("${r.program} · Couldn't load", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                TextButton(onClick = onOpen) { Text("Open site") }
-            }
-            return@ElevatedCard
-        }
-        Box {
-            Column(Modifier.padding(16.dp).then(if (r.stale) Modifier.blur(4.dp).alpha(0.5f) else Modifier)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(r.program, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                    Text("${r.pending}", fontSize = 24.sp, fontWeight = FontWeight.Bold,
-                        color = if (r.pending > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+fun TopTabs(selected: Int, onSelect: (Int) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Column {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+            TABS.forEachIndexed { i, t ->
+                val on = i == selected
+                val color by animateColorAsState(if (on) cs.primary else cs.onSurface, label = "tab")
+                val w by animateDpAsState(if (on) 56.dp else 0.dp, label = "ind")
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable { onSelect(i) }.padding(top = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(t.icon, null, tint = color, modifier = Modifier.size(24.dp))
+                    Text(t.label, color = color, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Normal,
+                        modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
+                    Box(Modifier.width(w).height(3.dp).clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)).background(cs.primary))
                 }
+            }
+        }
+        HorizontalDivider(color = cs.outlineVariant)
+    }
+}
+
+private fun open(ctx: Context, url: String) = ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+
+@Composable
+fun Reviews(rows: List<Row>, updated: Long, loading: Boolean, refresh: () -> Unit) {
+    val ctx = LocalContext.current
+    val cs = MaterialTheme.colorScheme
+    val total = rows.filter { it.error == null }.sumOf { it.pending.coerceAtLeast(0) }
+    LazyVerticalGrid(
+        GridCells.Adaptive(160.dp),
+        contentPadding = PaddingValues(12.dp, 4.dp, 12.dp, 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Row(Modifier.fillMaxWidth().padding(4.dp, 12.dp, 0.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Reviews", fontSize = 34.sp, fontWeight = FontWeight.SemiBold, fontFamily = Rubik, color = cs.onSurface)
+                    Text(
+                        if (loading) "refreshing…" else if (updated > 0) "updated " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(updated)) else "",
+                        style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant,
+                    )
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("$total", fontSize = 56.sp, lineHeight = 56.sp, fontWeight = FontWeight.Medium, fontFamily = Rubik, color = cs.primary)
+                    Text("waiting in total", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                }
+                IconButton(onClick = refresh, enabled = !loading) {
+                    if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = cs.onSurfaceVariant)
+                    else Icon(Icons.Rounded.Refresh, "Refresh", tint = cs.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+        if (rows.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+            Text("Sign in on the Logins tab to see your queues.", color = cs.outline, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(32.dp))
+        }
+        items(rows, key = { it.key }) { r -> QueueCard(r) { open(ctx, r.url) } }
+    }
+}
+
+@Composable
+fun QueueCard(r: Row, onOpen: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val failed = r.error != null
+    val expired = r.error == "not signed in"
+    Surface(onClick = onOpen, shape = RoundedCornerShape(26.dp), color = cs.surfaceContainer, modifier = Modifier.fillMaxWidth().heightIn(min = 150.dp)) {
+        Box(contentAlignment = Alignment.Center) {
+            // Last good numbers stay visible, blurred, behind an error
+            if (!failed || r.stale) Column(
+                Modifier.fillMaxWidth().padding(16.dp).then(if (failed) Modifier.blur(6.dp).alpha(0.35f) else Modifier),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(if (r.site == r.program) r.site else r.program, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                    color = cs.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (r.site != r.program) Text(r.site, style = MaterialTheme.typography.labelMedium, color = cs.outline)
+                Text("${r.pending.coerceAtLeast(0)}", fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Medium, fontFamily = Rubik,
+                    color = if (r.pending > 0) cs.primary else cs.onSurfaceVariant, modifier = Modifier.padding(vertical = 2.dp))
                 if (r.stages.size > 1 || r.stages.any { it.info }) {
-                    Spacer(Modifier.height(6.dp))
-                    r.stages.forEach { s ->
-                        Row {
-                            Text(s.name, Modifier.weight(1f).alpha(if (s.info) 0.6f else 1f), style = MaterialTheme.typography.bodySmall)
-                            Text("${s.count}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.alpha(if (s.info) 0.6f else 1f))
-                        }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 2.dp)) {
+                        r.stages.take(3).forEach { s -> StageChip(s) }
+                    }
+                    if (r.stages.size > 3) Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
+                        r.stages.drop(3).forEach { s -> StageChip(s) }
                     }
                 }
             }
-            if (r.stale) Row(Modifier.matchParentSize().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("${r.program} · Couldn't load", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                TextButton(onClick = onOpen) { Text("Open site") }
+            if (failed) Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(if (expired) Icons.Outlined.LockClock else Icons.Outlined.ErrorOutline, null,
+                        tint = if (expired) cs.primary else cs.error, modifier = Modifier.size(20.dp))
+                    Text(if (expired) "${r.site} session expired" else "Couldn't load ${r.site}", style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold, color = cs.onSurface, textAlign = TextAlign.Center)
+                }
+                Spacer(Modifier.height(12.dp))
+                PillButton("Open site", Icons.AutoMirrored.Rounded.OpenInNew, onOpen)
             }
+        }
+    }
+}
+
+@Composable
+fun StageChip(s: Stage) {
+    val cs = MaterialTheme.colorScheme
+    Surface(shape = CircleShape, color = if (s.info) cs.surfaceContainerHigh else cs.secondaryContainer) {
+        Text("${s.name} ${s.count}", style = MaterialTheme.typography.labelSmall, maxLines = 1,
+            color = if (s.info) cs.outline else cs.onSecondaryContainer, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+    }
+}
+
+/** Caelestia's tonal pill: primary container fill, icon + label. */
+@Composable
+fun PillButton(text: String, icon: ImageVector, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Surface(onClick = onClick, shape = RoundedCornerShape(10.dp), color = cs.primary.copy(alpha = 0.85f)) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(icon, null, tint = cs.onPrimary, modifier = Modifier.size(16.dp))
+            Text(text, color = cs.onPrimary, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
@@ -141,32 +237,36 @@ fun Card(r: Row, onOpen: () -> Unit) {
 @Composable
 fun Logins(store: Store, onBack: () -> Unit) {
     val ctx = LocalContext.current
+    val cs = MaterialTheme.colorScheme
     var tick by remember { mutableIntStateOf(0) }
     LifecycleResume { tick++; onBack() }
-    LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Text("Sign in to each site once. The app reuses these logins to read your review queues.",
-            style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(4.dp)) }
-        items(Scrapers.SITES, key = { it.name }) { s ->
+    LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        item { SectionHeader("Accounts", first = true) }
+        itemsIndexed(Scrapers.SITES, key = { _, s -> s.name }) { i, s ->
             val signedIn = remember(tick) {
                 if (s.name == "Terra") !store.terraToken.isNullOrBlank()
                 else !CookieManager.getInstance().getCookie(s.loginUrl).isNullOrBlank()
             }
-            ElevatedCard(Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(s.name, fontWeight = FontWeight.SemiBold)
-                        Text(if (signedIn) "Has a session" else "Not signed in", style = MaterialTheme.typography.bodySmall)
-                    }
-                    Button(onClick = { ctx.startActivity(Intent(ctx, LoginActivity::class.java).putExtra("url", s.openUrl)) }) {
-                        Text(if (signedIn) "Open" else "Sign in")
-                    }
-                }
+            GroupRow(first = i == 0, last = i == Scrapers.SITES.lastIndex,
+                onClick = { ctx.startActivity(Intent(ctx, LoginActivity::class.java).putExtra("url", s.openUrl)) }) {
+                Icon(if (signedIn) Icons.Outlined.CheckCircle else Icons.AutoMirrored.Rounded.Login, null,
+                    tint = if (signedIn) cs.primary else cs.onSurfaceVariant)
+                RowText(s.name, if (signedIn) "Signed in" else "Tap to sign in", Modifier.weight(1f))
+                Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, tint = cs.onSurfaceVariant, modifier = Modifier.size(20.dp))
             }
         }
         item {
-            OutlinedButton(onClick = {
+            Text("The app reuses these sessions to read your review queues.", style = MaterialTheme.typography.bodySmall,
+                color = cs.outline, modifier = Modifier.padding(12.dp, 10.dp))
+        }
+        item { SectionHeader("Session") }
+        item {
+            GroupRow(first = true, last = true, onClick = {
                 CookieManager.getInstance().removeAllCookies(null); store.terraToken = null; tick++
-            }, Modifier.fillMaxWidth()) { Text("Sign out of all") }
+            }) {
+                Icon(Icons.AutoMirrored.Rounded.Logout, null, tint = cs.error)
+                RowText("Sign out of all", "Clears every site's cookies", Modifier.weight(1f))
+            }
         }
     }
 }
@@ -174,38 +274,67 @@ fun Logins(store: Store, onBack: () -> Unit) {
 @Composable
 fun Pings(store: Store, rows: List<Row>) {
     val ctx = LocalContext.current
+    val cs = MaterialTheme.colorScheme
     var pings by remember { mutableStateOf(store.pings) }
     var mode by remember { mutableStateOf(store.pingMode) }
     var interval by remember { mutableIntStateOf(store.intervalMin) }
-    val keys = (rows.filter { it.stages.isNotEmpty() }.map { it.key } + pings).distinct().sorted()
-    LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val known = rows.filter { it.stages.isNotEmpty() }
+    val keys = (known.map { it.key } + pings).distinct().sorted()
+    val steps = listOf(15, 30, 60, 120, 180)
+    fun fmt(m: Int) = if (m < 60) "$m min" else "${m / 60} h"
+
+    LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        item { SectionHeader("General", first = true) }
         item {
-            Text("Check every", style = MaterialTheme.typography.titleSmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(15, 30, 60, 180).forEach { m ->
-                    FilterChip(selected = interval == m, onClick = {
-                        interval = m; store.intervalMin = m; RefreshWorker.schedule(ctx)
-                    }, label = { Text(if (m < 60) "${m}m" else "${m / 60}h") })
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Text("Ping when", style = MaterialTheme.typography.titleSmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = mode == "any", onClick = { mode = "any"; store.pingMode = "any" }, label = { Text("Queue changes") })
-                FilterChip(selected = mode == "up", onClick = { mode = "up"; store.pingMode = "up" }, label = { Text("Queue grows") })
-            }
-            Spacer(Modifier.height(12.dp))
-            Text("Ping for", style = MaterialTheme.typography.titleSmall)
-            if (keys.isEmpty()) Text("Sign in and refresh to list your YSWS programs.", style = MaterialTheme.typography.bodySmall)
-        }
-        items(keys, key = { it }) { k ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(k.split("/", limit = 2).let { (s, p) -> if (s == p) s else "$s · $p" }, Modifier.weight(1f))
-                Switch(checked = k in pings, onCheckedChange = {
-                    pings = if (it) pings + k else pings - k; store.pings = pings
-                })
+            GroupRow(first = true, last = false) {
+                Icon(Icons.Outlined.Schedule, null, tint = cs.onSurfaceVariant)
+                RowText("Check every", "How often queues are polled in the background", Modifier.weight(1f))
+                Stepper(fmt(interval),
+                    onMinus = { steps.lastOrNull { it < interval }?.let { interval = it; store.intervalMin = it; RefreshWorker.schedule(ctx) } },
+                    onPlus = { steps.firstOrNull { it > interval }?.let { interval = it; store.intervalMin = it; RefreshWorker.schedule(ctx) } })
             }
         }
+        item {
+            GroupRow(first = false, last = true) {
+                Icon(Icons.Outlined.NotificationsActive, null, tint = cs.onSurfaceVariant)
+                RowText("Only when it grows", "Ping only when a queue goes up, not when it drains", Modifier.weight(1f))
+                Switch(checked = mode == "up", onCheckedChange = { mode = if (it) "up" else "any"; store.pingMode = mode })
+            }
+        }
+        item { SectionHeader("Reviews (YSWS)") }
+        if (keys.isEmpty()) item {
+            Text("Sign in and refresh to list your YSWS programs.", style = MaterialTheme.typography.bodySmall, color = cs.outline,
+                modifier = Modifier.padding(12.dp))
+        }
+        itemsIndexed(keys, key = { _, k -> k }) { i, k ->
+            val r = known.firstOrNull { it.key == k }
+            val (site, prog) = k.split("/", limit = 2).let { p -> p[0] to p.getOrElse(1) { p[0] } }
+            GroupRow(first = i == 0, last = i == keys.lastIndex,
+                onClick = { pings = if (k in pings) pings - k else pings + k; store.pings = pings }) {
+                RowText(if (site == prog) site else "$site · $prog",
+                    r?.stages?.joinToString(" · ") { "${it.name} ${it.count}" }, Modifier.weight(1f))
+                Switch(checked = k in pings, onCheckedChange = { pings = if (it) pings + k else pings - k; store.pings = pings })
+            }
+        }
+    }
+}
+
+@Composable
+fun Stepper(value: String, onMinus: () -> Unit, onPlus: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        StepBtn("−", onMinus)
+        Text(value, style = MaterialTheme.typography.labelLarge, color = cs.onSurface, textAlign = TextAlign.Center, modifier = Modifier.width(52.dp))
+        StepBtn("+", onPlus)
+    }
+}
+
+@Composable
+private fun StepBtn(t: String, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(cs.secondaryContainer)
+        .clickable(remember { MutableInteractionSource() }, LocalIndication.current, onClick = onClick), contentAlignment = Alignment.Center) {
+        Text(t, color = cs.onSecondaryContainer, fontSize = 18.sp)
     }
 }
 
