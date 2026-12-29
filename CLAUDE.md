@@ -16,7 +16,7 @@ Android review-queue tracker for Hack Club YSWS programs, ported from the deskto
   - `QueueWidget.kt` — three widgets: Programs (`QueueWidget`), Sites (`SitesWidget`), One YSWS (`SingleWidget`, picked in
     `WidgetConfigActivity.kt`); rows come from the `WidgetRows` RemoteViewsService.
   - `Updater.kt` — self-update via PackageInstaller from `releases/latest` of this repo (needs the repo to be public).
-- `.github/workflows/release.yml` — builds on every push to `main`, tags `v1.0.<run_number>` (= versionCode), publishes the APK.
+- `.github/workflows/release.yml` — builds on every push to `main`, tags `v1.0.<run_number + 100>` (= versionCode; +100 because the repo was recreated), publishes the APK.
   Pull requests only build. Fails if the signing secrets are missing.
 
 ## Build locally
