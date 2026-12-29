@@ -1,9 +1,14 @@
 <resources>
     <color name="ic_bg">#4B3E76</color>
-    <color name="w_bg">#F0141218</color>
-    <color name="w_row">#FF211F26</color>
-    <color name="w_primary">#CDBDFF</color>
-    <color name="w_on">#E6E0E9</color>
-    <color name="w_dim">#938F99</color>
+    <!-- Widgets: the Caelestia shell's scheme (WidgetColors swaps in Material You when the app uses wallpaper colours) -->
+    <color name="w_bg">#F0141315</color>
+    <color name="w_row">#FF201F22</color>
+    <color name="w_high">#FF2B292C</color>
+    <color name="w_bubble">#26CAC1EB</color>
+    <color name="w_primary">#CAC1EB</color>
+    <color name="w_tertiary">#ECB8D1</color>
+    <color name="w_on">#E6E1E5</color>
+    <color name="w_variant">#C9C5CE</color>
+    <color name="w_dim">#938F98</color>
     <color name="w_error">#FFB4AB</color>
 </resources>

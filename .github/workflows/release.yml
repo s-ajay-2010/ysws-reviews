@@ -33,7 +33,13 @@ jobs:
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "VERSION_NAME=$NAME" >> "$GITHUB_ENV"
           echo "VERSION_CODE=$CODE" >> "$GITHUB_ENV"
+          # Release notes: this version's "## <version>" section of CHANGELOG.md
+          awk -v v="$NAME" '$0 == "## " v {f=1; next} /^## /{f=0} f' CHANGELOG.md | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}' > "$RUNNER_TEMP/notes.md"
           if [ "$GITHUB_EVENT_NAME" = push ] && ! gh release view "v$NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+              echo "::error::CHANGELOG.md has no '## $NAME' section; write the release notes before bumping version.txt"
+              exit 1
+            fi
             echo "release=true" >> "$GITHUB_OUTPUT"
           elif [ "$GITHUB_EVENT_NAME" = push ]; then
             echo "::notice::v$NAME is already released; bump version.txt to publish this build"
@@ -68,6 +74,7 @@ jobs:
         with:
           tag_name: v${{ steps.v.outputs.name }}
           name: YSWS Queue ${{ steps.v.outputs.name }}
+          body_path: ${{ runner.temp }}/notes.md
           files: ysws-queue-*.apk
           make_latest: true
 

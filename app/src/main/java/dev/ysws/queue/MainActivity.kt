@@ -551,6 +551,7 @@ fun Sites(store: Store) {
 /** Palette choice: the desktop shell's scheme, or Material You from the wallpaper (Android 12+). */
 @Composable
 fun Appearance(store: Store) {
+    val ctx = LocalContext.current
     val cs = MaterialTheme.colorScheme
     val options = listOf("caelestia" to ("Caelestia" to "The desktop shell's colours"),
         "wallpaper" to ("Wallpaper" to if (Build.VERSION.SDK_INT >= 31) "Material You, from your phone's wallpaper" else "Needs Android 12 or newer"))
@@ -558,13 +559,14 @@ fun Appearance(store: Store) {
         item { SectionHeader("Palette", first = true) }
         itemsIndexed(options) { i, (key, label) ->
             val on = ThemeState.palette == key
-            GroupRow(first = i == 0, last = i == options.lastIndex, onClick = { ThemeState.palette = key; store.palette = key }) {
+            fun choose() { ThemeState.palette = key; store.palette = key; QueueWidget.update(ctx) }
+            GroupRow(first = i == 0, last = i == options.lastIndex, onClick = ::choose) {
                 RowText(label.first, label.second, Modifier.weight(1f))
-                RadioButton(selected = on, onClick = { ThemeState.palette = key; store.palette = key })
+                RadioButton(selected = on, onClick = ::choose)
             }
         }
         item {
-            Text("Widgets keep the system colours.", style = MaterialTheme.typography.bodySmall, color = cs.outline,
+            Text("Home screen widgets follow this too.", style = MaterialTheme.typography.bodySmall, color = cs.outline,
                 modifier = Modifier.padding(Tokens.Padding.larger, Tokens.Padding.normal))
         }
     }
