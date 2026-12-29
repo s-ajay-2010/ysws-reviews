@@ -22,6 +22,7 @@ import java.util.concurrent.TimeUnit
 class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         refresh(applicationContext, notify = true, onlyDue = true)
+        Updater.autoUpdate(applicationContext)
         // The tick chains itself; the periodic job only restarts the chain if it died (KEEP)
         scheduleTick(applicationContext, if ("tick" in tags) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.KEEP)
         return Result.success()

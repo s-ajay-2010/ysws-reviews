@@ -57,4 +57,12 @@ class Store(ctx: Context) {
     /** Which program a single-YSWS widget shows. */
     fun widgetKey(id: Int): String? = map("widget_keys").optString("$id").ifEmpty { null }
     fun setWidgetKey(id: Int, key: String?) = putMap("widget_keys", map("widget_keys").apply { if (key == null) remove("$id") else put("$id", key) })
+
+    var autoUpdate: Boolean
+        get() = p.getBoolean("auto_update", true)
+        set(v) { p.edit().putBoolean("auto_update", v).apply() }
+
+    var lastUpdateCheck: Long
+        get() = p.getLong("last_update_check", 0)
+        set(v) { p.edit().putLong("last_update_check", v).apply() }
 }

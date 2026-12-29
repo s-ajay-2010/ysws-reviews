@@ -1,25 +1,25 @@
 #!/usr/bin/env bash
-# One-time: create a release keystore and store it as GitHub Actions secrets for stable APK signing.
-# Needs: keytool (any JDK), gh (logged in: gh auth login). Run from anywhere.
+# One-time: put the app's release signing key into GitHub Actions secrets.
+# Uses the repo's existing key (signing/release.jks) if it's still there, so updates keep installing over the app.
+# Needs: gh (logged in: gh auth login). Run from the repo root.
 set -euo pipefail
 REPO="${1:-s-ajay-2010/ysws-reviews}"
-KS="${KS:-$HOME/.config/ysws-queue/release.jks}"
-ALIAS=release
+cd "$(dirname "$0")/.."
 
-mkdir -p "$(dirname "$KS")"
-if [ -f "$KS" ]; then
-  echo "Using existing $KS"
-  read -rsp "Its password: " PASS; echo
+if [ -f signing/release.jks ]; then
+  KS=signing/release.jks; PASS=ysws-queue; ALIAS=release
+  mkdir -p "$HOME/.config/ysws-queue"
+  cp "$KS" "$HOME/.config/ysws-queue/release.jks"; printf '%s\n' "$PASS" > "$HOME/.config/ysws-queue/release.jks.password"
+  chmod 600 "$HOME/.config/ysws-queue/release.jks"*
+  echo "Backed up the key to ~/.config/ysws-queue/ (keep it: it's the only copy once it leaves the repo)."
 else
-  PASS="$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 24)"
-  keytool -genkeypair -keystore "$KS" -storepass "$PASS" -keypass "$PASS" -alias "$ALIAS" \
-    -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=YSWS Queue" >/dev/null
-  printf '%s\n' "$PASS" > "$KS.password"; chmod 600 "$KS" "$KS.password"
-  echo "Created $KS (password in $KS.password). Back both up: lose them and updates need a reinstall."
+  KS="$HOME/.config/ysws-queue/release.jks"; ALIAS=release
+  [ -f "$KS" ] || { echo "No key found in signing/ or $KS"; exit 1; }
+  PASS="$(cat "$KS.password")"
 fi
 
 base64 < "$KS" | tr -d '\n' | gh secret set KEYSTORE_BASE64 -R "$REPO"
 printf '%s' "$PASS" | gh secret set KEYSTORE_PASSWORD -R "$REPO"
 printf '%s' "$PASS" | gh secret set KEY_PASSWORD -R "$REPO"
 printf '%s' "$ALIAS" | gh secret set KEY_ALIAS -R "$REPO"
-echo "Secrets set on $REPO. Push to main (or: gh workflow run release.yml -R $REPO) to build a stably signed APK."
+echo "Secrets set on $REPO."

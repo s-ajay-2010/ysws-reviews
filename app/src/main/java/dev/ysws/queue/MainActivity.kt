@@ -39,6 +39,7 @@ import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.activity.compose.BackHandler
@@ -64,12 +65,16 @@ import java.text.DateFormat
 import java.util.Date
 
 class MainActivity : ComponentActivity() {
+    override fun onResume() { super.onResume(); App.foreground = true }
+    override fun onPause() { super.onPause(); App.foreground = false }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 33)
             registerForActivityResult(ActivityResultContracts.RequestPermission()) {}.launch(Manifest.permission.POST_NOTIFICATIONS)
         RefreshWorker.schedule(this)
+        Thread { Updater.autoUpdate(this) }.start()
         setContent {
             CaelestiaTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { App() }
@@ -383,6 +388,7 @@ fun Settings(store: Store, rows: List<Row>, onHiddenChanged: () -> Unit) {
     when (page) {
         "notifications" -> SubPage("Notifications", { page = null }) { Pings(store, rows) }
         "homepage" -> SubPage("Homepage", { page = null }) { Homepage(store, rows, onHiddenChanged) }
+        "updates" -> SubPage("Updates", { page = null }) { Updates(store) }
         else -> {
             val cs = MaterialTheme.colorScheme
             val shown = rows.map { it.key }.distinct().count { it !in store.hidden }
@@ -397,9 +403,16 @@ fun Settings(store: Store, rows: List<Row>, onHiddenChanged: () -> Unit) {
                     }
                 }
                 item {
-                    GroupRow(first = false, last = true, onClick = { page = "homepage" }) {
+                    GroupRow(first = false, last = false, onClick = { page = "homepage" }) {
                         Icon(Icons.Outlined.Dashboard, null, tint = cs.onSurfaceVariant)
                         RowText("Homepage", if (total == 0) "Choose which YSWS show on Reviews" else "$shown of $total YSWS shown", Modifier.weight(1f))
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = cs.onSurfaceVariant)
+                    }
+                }
+                item {
+                    GroupRow(first = false, last = true, onClick = { page = "updates" }) {
+                        Icon(Icons.Outlined.SystemUpdate, null, tint = cs.onSurfaceVariant)
+                        RowText("Updates", "Version ${Updater.currentName(LocalContext.current)} · auto-update ${if (store.autoUpdate) "on" else "off"}", Modifier.weight(1f))
                         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = cs.onSurfaceVariant)
                     }
                 }
@@ -446,6 +459,60 @@ fun Homepage(store: Store, rows: List<Row>, onChanged: () -> Unit) {
         item {
             Text("Hidden YSWS are still checked and can still notify you.", style = MaterialTheme.typography.bodySmall,
                 color = cs.outline, modifier = Modifier.padding(12.dp, 10.dp))
+        }
+    }
+}
+
+
+/** Self-update settings: current version, auto-update switch, check now. */
+@Composable
+fun Updates(store: Store) {
+    val ctx = LocalContext.current
+    val cs = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    var auto by remember { mutableStateOf(store.autoUpdate) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    fun checkNow() {
+        if (busy) return
+        if (!ctx.packageManager.canRequestPackageInstalls()) {
+            status = "Allow \"Install unknown apps\" for YSWS Queue, then check again"
+            ctx.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}")))
+            return
+        }
+        busy = true; status = "Checking…"
+        scope.launch {
+            status = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val r = Updater.check(ctx) ?: return@runCatching "You're on the latest version"
+                    Updater.install(ctx, r); "Installing ${r.tag}…"
+                }.getOrElse { "Couldn't check: ${it.message}" }
+            }
+            busy = false
+        }
+    }
+    LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        item { SectionHeader("App", first = true) }
+        item {
+            GroupRow(first = true, last = false) {
+                RowText("Version", Updater.currentName(ctx), Modifier.weight(1f))
+            }
+        }
+        item {
+            GroupRow(first = false, last = false, onClick = { auto = !auto; store.autoUpdate = auto }) {
+                RowText("Update automatically", "Checks GitHub releases every few hours and installs new versions", Modifier.weight(1f))
+                Switch(checked = auto, onCheckedChange = { auto = it; store.autoUpdate = it })
+            }
+        }
+        item {
+            GroupRow(first = false, last = true, onClick = ::checkNow) {
+                RowText("Check for updates", status, Modifier.weight(1f))
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            }
+        }
+        item {
+            Text("The first update asks you to confirm. After that, Android 12+ installs updates without asking.",
+                style = MaterialTheme.typography.bodySmall, color = cs.outline, modifier = Modifier.padding(12.dp, 10.dp))
         }
     }
 }
