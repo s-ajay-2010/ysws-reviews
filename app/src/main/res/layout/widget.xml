@@ -1,19 +1,74 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:padding="16dp" android:background="@drawable/widget_bg">
+    android:orientation="vertical" android:padding="14dp" android:background="@drawable/widget_bg">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
-        <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-            android:text="Reviews" android:textColor="@color/w_on" android:textSize="16sp" android:fontFamily="@font/rubik" android:textStyle="bold"/>
+        <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_review" android:tint="@color/w_primary"/>
+        <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="8dp"
+            android:text="Reviews" android:textColor="@color/w_on" android:textSize="16sp" android:fontFamily="@font/rubik" android:textFontWeight="600" android:textStyle="bold"/>
         <ImageView android:id="@+id/refresh" android:layout_width="30dp" android:layout_height="30dp" android:padding="6dp"
             android:src="@drawable/ic_refresh" android:tint="@color/w_dim" android:contentDescription="Refresh"/>
     </LinearLayout>
-    <TextView android:id="@+id/count" android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:text="–" android:textColor="@color/w_primary" android:textSize="44sp" android:fontFamily="@font/rubik" android:includeFontPadding="false"/>
-    <TextView android:id="@+id/label" android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:text="waiting in total" android:textColor="@color/w_dim" android:textSize="12sp" android:fontFamily="@font/rubik"/>
-    <TextView android:id="@+id/sites" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-        android:layout_marginTop="8dp" android:textColor="@color/w_on" android:textSize="12sp" android:fontFamily="@font/rubik" android:lineSpacingExtra="3dp"/>
-    <TextView android:id="@+id/updated" android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:textColor="@color/w_dim" android:textSize="11sp" android:fontFamily="@font/rubik"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="bottom" android:layout_marginTop="2dp">
+        <TextView android:id="@+id/count" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="–" android:textColor="@color/w_primary" android:textSize="46sp" android:fontFamily="@font/rubik" android:textFontWeight="500" android:includeFontPadding="false"/>
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical"
+            android:layout_marginStart="10dp" android:paddingBottom="4dp">
+            <TextView android:id="@+id/label" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="waiting in total" android:textColor="@color/w_dim" android:textSize="12sp" android:fontFamily="@font/rubik"/>
+            <TextView android:id="@+id/updated" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="@color/w_dim" android:textSize="11sp" android:fontFamily="@font/rubik" android:alpha="0.7"/>
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/list" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:orientation="vertical" android:layout_marginTop="8dp">
+        <LinearLayout android:id="@+id/r0" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="2dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="7dp" android:paddingBottom="7dp"
+            android:gravity="center_vertical" android:visibility="gone" android:background="@drawable/row_mid">
+            <TextView android:id="@+id/n0" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:textColor="@color/w_on" android:textSize="13sp" android:fontFamily="@font/rubik" android:maxLines="1" android:ellipsize="end"/>
+            <TextView android:id="@+id/c0" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="@color/w_primary" android:textSize="14sp" android:fontFamily="@font/rubik" android:textFontWeight="500"/>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/r1" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="2dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="7dp" android:paddingBottom="7dp"
+            android:gravity="center_vertical" android:visibility="gone" android:background="@drawable/row_mid">
+            <TextView android:id="@+id/n1" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:textColor="@color/w_on" android:textSize="13sp" android:fontFamily="@font/rubik" android:maxLines="1" android:ellipsize="end"/>
+            <TextView android:id="@+id/c1" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="@color/w_primary" android:textSize="14sp" android:fontFamily="@font/rubik" android:textFontWeight="500"/>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/r2" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="2dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="7dp" android:paddingBottom="7dp"
+            android:gravity="center_vertical" android:visibility="gone" android:background="@drawable/row_mid">
+            <TextView android:id="@+id/n2" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:textColor="@color/w_on" android:textSize="13sp" android:fontFamily="@font/rubik" android:maxLines="1" android:ellipsize="end"/>
+            <TextView android:id="@+id/c2" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="@color/w_primary" android:textSize="14sp" android:fontFamily="@font/rubik" android:textFontWeight="500"/>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/r3" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="2dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="7dp" android:paddingBottom="7dp"
+            android:gravity="center_vertical" android:visibility="gone" android:background="@drawable/row_mid">
+            <TextView android:id="@+id/n3" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:textColor="@color/w_on" android:textSize="13sp" android:fontFamily="@font/rubik" android:maxLines="1" android:ellipsize="end"/>
+            <TextView android:id="@+id/c3" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="@color/w_primary" android:textSize="14sp" android:fontFamily="@font/rubik" android:textFontWeight="500"/>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/r4" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="2dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="7dp" android:paddingBottom="7dp"
+            android:gravity="center_vertical" android:visibility="gone" android:background="@drawable/row_mid">
+            <TextView android:id="@+id/n4" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:textColor="@color/w_on" android:textSize="13sp" android:fontFamily="@font/rubik" android:maxLines="1" android:ellipsize="end"/>
+            <TextView android:id="@+id/c4" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="@color/w_primary" android:textSize="14sp" android:fontFamily="@font/rubik" android:textFontWeight="500"/>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/r5" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="2dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="7dp" android:paddingBottom="7dp"
+            android:gravity="center_vertical" android:visibility="gone" android:background="@drawable/row_mid">
+            <TextView android:id="@+id/n5" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:textColor="@color/w_on" android:textSize="13sp" android:fontFamily="@font/rubik" android:maxLines="1" android:ellipsize="end"/>
+            <TextView android:id="@+id/c5" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="@color/w_primary" android:textSize="14sp" android:fontFamily="@font/rubik" android:textFontWeight="500"/>
+        </LinearLayout>
+    </LinearLayout>
 </LinearLayout>

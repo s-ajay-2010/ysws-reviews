@@ -1,7 +1,9 @@
 <resources>
     <color name="ic_bg">#4B3E76</color>
-    <color name="w_bg">#F0211F26</color>
+    <color name="w_bg">#F0141218</color>
+    <color name="w_row">#FF211F26</color>
     <color name="w_primary">#CDBDFF</color>
     <color name="w_on">#E6E0E9</color>
     <color name="w_dim">#938F99</color>
+    <color name="w_error">#FFB4AB</color>
 </resources>
