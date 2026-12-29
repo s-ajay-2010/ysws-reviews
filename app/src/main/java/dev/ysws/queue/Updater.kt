@@ -22,7 +22,7 @@ object Updater {
     private const val API = "https://api.github.com/repos/s-ajay-2010/ysws-reviews/releases/latest"
     private const val CHANNEL = "updates"
 
-    data class Release(val tag: String, val code: Long, val apkUrl: String)
+    data class Release(val tag: String, val apkUrl: String)
 
     fun currentCode(ctx: Context): Long {
         val pi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
@@ -31,7 +31,20 @@ object Updater {
 
     fun currentName(ctx: Context): String = ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?"
 
-    /** Latest release, if it's newer than what's installed. Tags are v1.0.N with N = versionCode. */
+    /** "v1.1.0" → [1, 1, 0]. */
+    private fun parts(v: String) = v.trim().removePrefix("v").split('.').map { p -> p.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
+
+    /** True if version [a] is newer than [b], comparing major.minor.patch. */
+    fun newer(a: String, b: String): Boolean {
+        val x = parts(a); val y = parts(b)
+        for (i in 0 until maxOf(x.size, y.size)) {
+            val d = x.getOrElse(i) { 0 } - y.getOrElse(i) { 0 }
+            if (d != 0) return d > 0
+        }
+        return false
+    }
+
+    /** Latest release, if its tag (vMAJOR.MINOR.PATCH) is a newer version than what's installed. */
     fun check(ctx: Context): Release? {
         val c = URL(API).openConnection() as HttpURLConnection
         c.setRequestProperty("Accept", "application/vnd.github+json")
@@ -39,10 +52,9 @@ object Updater {
         if (c.responseCode != 200) throw RuntimeException("GitHub HTTP ${c.responseCode}")
         val o = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
         val tag = o.getString("tag_name")
-        val code = tag.substringAfterLast('.').toLongOrNull() ?: return null
         val assets = o.getJSONArray("assets")
         val apk = (0 until assets.length()).map { assets.getJSONObject(it) }.firstOrNull { it.getString("name").endsWith(".apk") } ?: return null
-        return if (code > currentCode(ctx)) Release(tag, code, apk.getString("browser_download_url")) else null
+        return if (newer(tag, currentName(ctx))) Release(tag, apk.getString("browser_download_url")) else null
     }
 
     /** Downloads the APK and starts the install. On Android 12+, once this app installed itself, updates go through silently. */
