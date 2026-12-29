@@ -27,8 +27,9 @@ jobs:
         run: |
           # The version name comes from version.txt; bump it to ship a release.
           NAME=$(tr -d ' \n' < version.txt)
-          # versionCode only has to keep growing (+100: this repo was recreated; the old one reached 18)
-          CODE=$((GITHUB_RUN_NUMBER + 100))
+          # versionCode = minutes since 2020-01-01 at build time. The public and private repos build the same app
+          # (same package, same key), so a shared clock means the newest build always installs over the other.
+          CODE=$(( ($(date -u +%s) - 1577836800) / 60 ))
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "VERSION_NAME=$NAME" >> "$GITHUB_ENV"
           echo "VERSION_CODE=$CODE" >> "$GITHUB_ENV"
