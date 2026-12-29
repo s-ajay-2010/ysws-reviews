@@ -26,9 +26,10 @@ Set `sdk.dir` in `local.properties`, then:
 `P=$(cat ~/.config/ysws-queue/release.jks.password); KEYSTORE_FILE=~/.config/ysws-queue/release.jks KEYSTORE_PASSWORD=$P KEY_ALIAS=release KEY_PASSWORD=$P ./gradlew assembleRelease`
 (The signing key is no longer in the repo; its only copy is `~/.config/ysws-queue/`, plus the Actions secrets.)
 
-## Going public (as of 2026-12-29)
-Done: signing key moved to Actions secrets + `~/.config/ysws-queue/`, purged from history; site URLs moved out of the code.
-Before making the repo public, older commits still contain the site URLs: rewrite history to scrub them, or accept that.
-After that, older installs can self-update once the repo is public; new installs need the URLs entered in Settings → Sites.
+## Repo history (2026-12-29)
+This repo was recreated from scrubbed history: the signing key and the site addresses are in no commit here.
+The old repo is `s-ajay-2010/ysws-reviews-private` (still holds the key and addresses in old objects and releases: keep it private
+or delete it). Version codes are run_number + 100 so builds here count as newer than the old repo's v1.0.18.
+New installs, and installs updating to this version, need the site URLs entered once in Settings → Sites.
 
 Keep the same signing key, or every install needs an uninstall (and logins are lost).
