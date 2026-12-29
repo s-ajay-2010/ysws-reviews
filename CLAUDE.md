@@ -20,7 +20,8 @@ Android review-queue tracker for Hack Club YSWS programs, ported from the deskto
   - `Updater.kt` — self-update via PackageInstaller from `releases/latest` of this repo (needs the repo to be public).
 - `.github/workflows/release.yml` — builds every push to `main` and every PR. A push to `main` publishes release `v<version.txt>`
   if that tag doesn't exist yet; otherwise it only builds. Fails if the signing secrets are missing.
-- `version.txt` — the app's version name (semver). Bump it to ship. versionCode is run_number + 100 (only has to grow).
+- `version.txt` — the app's version name. Bump it to ship, by the owner's rule:
+  a good but small feature → `1.x+1.0`; a bug fix or other minor addition → `1.x.y+1`; a major leap → `x+1.0.0`. versionCode is run_number + 100 (only has to grow).
   `Updater` compares release tags to the installed version name, so tags must stay `vMAJOR.MINOR.PATCH`.
 
 ## Build locally
