@@ -42,11 +42,14 @@ class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
 
         suspend fun refresh(ctx: Context, notify: Boolean, onlyDue: Boolean = false): List<Row> = withContext(Dispatchers.IO) {
             val store = Store(ctx)
-            Scrapers.terraToken = { store.terraToken }
-            val prev = store.rows
+            store.bindScrapers()
+            val active = Scrapers.SITES.filter { it.configured }
+            val activeNames = active.map { it.name }.toSet()
+            // Rows of sites whose URL was removed go away
+            val prev = store.rows.filter { it.site in activeNames }
             val now = System.currentTimeMillis()
-            val sites = if (onlyDue) Scrapers.SITES.filter { due(store, it, prev, now) } else Scrapers.SITES
-            if (sites.isEmpty()) return@withContext prev
+            val sites = if (onlyDue) active.filter { due(store, it, prev, now) } else active
+            if (sites.isEmpty()) { if (prev.size != store.rows.size) { store.rows = prev; QueueWidget.update(ctx) }; return@withContext prev }
             val fresh = coroutineScope {
                 sites.map { s -> async { Scrapers.run(s, prev) } }.awaitAll().flatten()
             }

@@ -40,20 +40,33 @@ data class Row(
     }
 }
 
-data class Site(val name: String, val loginUrl: String, val openUrl: String, val fn: () -> List<Row>)
+/**
+ * A review site. Its address isn't built in: the user enters it in Settings → Sites (see [Scrapers.urls]).
+ * [openPath] is the queue page under that address; [extra] names another endpoint the site needs (also user-entered).
+ */
+class Site(val name: String, val openPath: String, val extra: String? = null, val fn: (String) -> List<Row>) {
+    val base: String? get() = Scrapers.urls(name)
+    val configured get() = base != null && (extra == null || Scrapers.urls(extra) != null)
+    val loginUrl get() = base ?: ""
+    val openUrl get() = base?.let { it + openPath } ?: ""
+}
 
 /** Port of the ysws-reviews scraper: every request rides on the cookies from the in-app login WebView. */
 object Scrapers {
     private const val UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Mobile Safari/537.36"
     var terraToken: () -> String? = { null }
+    /** Site name (or extra endpoint name) → the base URL the user entered, without a trailing slash. */
+    var urls: (String) -> String? = { null }
+
+    const val TERRA_API = "Terra API"
 
     val SITES = listOf(
-        Site("Ari", "https://ari.example", "https://ari.example/programs", ::ari),
-        Site("URI", "https://uri.example", "https://uri.example/programs", ::uri),
-        Site("Thesis", "https://thesis.example", "https://thesis.example/", ::thesis),
-        Site("cont.d", "https://contd.example", "https://contd.example/review", ::contd),
-        Site("Terra", "https://terra.example", "https://terra.example/admin", ::terra),
-        Site("Shipmas", "https://shipmas.example", "https://shipmas.example/admin/reviews", ::shipmas),
+        Site("Ari", "/programs", fn = ::ari),
+        Site("URI", "/programs", fn = ::uri),
+        Site("Thesis", "/", fn = ::thesis),
+        Site("cont.d", "/review", fn = ::contd),
+        Site("Terra", "/admin", extra = TERRA_API, fn = ::terra),
+        Site("Shipmas", "/admin/reviews", fn = ::shipmas),
     )
 
     private val S = setOf(RegexOption.DOT_MATCHES_ALL)
@@ -84,8 +97,7 @@ object Scrapers {
     private fun row(site: String, program: String, url: String, stages: List<Stage>) = Row(site, program, url, stages)
     private fun num(r: Regex, t: String) = r.find(t)?.groupValues?.get(1)?.toInt() ?: 0
 
-    fun ari(): List<Row> {
-        val base = "https://ari.example"
+    fun ari(base: String): List<Row> {
         val t = clean(get("$base/programs"))
         return Regex("""class="name[^"]*" href="\.?(/p/[^"]+)">([^<]+)</a>(.*?)</p>""", S).findAll(t).map { m ->
             val n = num(Regex("""(\d+) waiting to review"""), text(m.groupValues[3]))
@@ -93,8 +105,7 @@ object Scrapers {
         }.toList()
     }
 
-    fun uri(): List<Row> {
-        val base = "https://uri.example"
+    fun uri(base: String): List<Row> {
         val t = clean(get("$base/programs"))
         val heads = Regex("""text-\[17\.5px\][^"]*">([^<]+)</div>""").findAll(t).toList()
         return heads.mapIndexed { i, h ->
@@ -106,8 +117,7 @@ object Scrapers {
         }
     }
 
-    fun thesis(): List<Row> {
-        val base = "https://thesis.example"
+    fun thesis(base: String): List<Row> {
         val home = get("$base/")
         var progs: List<Pair<String, String?>> = Regex("""href="/p/([^"/]+)">([^<]+)</a><span""").findAll(home)
             .map { it.groupValues[1] to it.groupValues[2] }.toList()
@@ -131,8 +141,7 @@ object Scrapers {
         return out
     }
 
-    fun contd(): List<Row> {
-        val base = "https://contd.example"
+    fun contd(base: String): List<Row> {
         val main = clean(get("$base/review"))
         val ships = text(clean(get("$base/review/ships")))
         val pool = text(clean(get("$base/review/pool")))
@@ -146,9 +155,10 @@ object Scrapers {
         return listOf(row("cont.d", "cont.d", "$base/review", stages))
     }
 
-    fun terra(): List<Row> {
+    fun terra(base: String): List<Row> {
+        val api = urls(TERRA_API) ?: throw RuntimeException("no API URL set")
         val tok = terraToken()?.takeIf { it.isNotBlank() } ?: throw RuntimeException("not signed in")
-        val (code, body) = http("https://api.terra.example/review/queue", mapOf("Authorization" to "Bearer $tok"))
+        val (code, body) = http("$api/review/queue", mapOf("Authorization" to "Bearer $tok"))
         if (code == 401 || code == 403) throw RuntimeException("not signed in")
         if (code >= 300) throw RuntimeException("HTTP $code")
         val arr = JSONObject(body).optJSONArray("items") ?: JSONArray()
@@ -167,11 +177,11 @@ object Scrapers {
         }
         val claimed = items.count { !it.isNull("claimedBy") && it.has("claimedBy") && it.opt("claimedBy").toString().isNotEmpty() }
         if (claimed > 0) stages += Stage("Claimed", claimed, info = true)
-        return listOf(row("Terra", "Terra", "https://terra.example/admin", stages))
+        return listOf(row("Terra", "Terra", "$base/admin", stages))
     }
 
-    fun shipmas(): List<Row> {
-        val url = "https://shipmas.example/admin/reviews"
+    fun shipmas(base: String): List<Row> {
+        val url = "$base/admin/reviews"
         val t = text(clean(get(url)))
         val stages = mutableListOf(Stage("Waiting", num(Regex("""Copy tracker post (\d+) waiting"""), t)))
         val grant = num(Regex("""(\d+) approved, to grant"""), t)
@@ -181,7 +191,7 @@ object Scrapers {
 
     /** Runs one site; on failure keeps the last good numbers marked stale, like the desktop script. */
     fun run(site: Site, previous: List<Row>): List<Row> = try {
-        site.fn()
+        site.fn(site.base ?: throw RuntimeException("no URL set"))
     } catch (e: Exception) {
         val err = e.message ?: e.javaClass.simpleName
         val old = previous.filter { it.site == site.name && it.stages.isNotEmpty() }

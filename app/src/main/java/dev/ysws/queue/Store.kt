@@ -58,6 +58,13 @@ class Store(ctx: Context) {
     fun widgetKey(id: Int): String? = map("widget_keys").optString("$id").ifEmpty { null }
     fun setWidgetKey(id: Int, key: String?) = putMap("widget_keys", map("widget_keys").apply { if (key == null) remove("$id") else put("$id", key) })
 
+    /** Base URL the user entered for a site (or an extra endpoint like "Terra API"); none are built in. */
+    fun siteUrl(name: String): String? = map("site_urls").optString(name).ifEmpty { null }
+    fun setSiteUrl(name: String, url: String?) {
+        val v = normalizeUrl(url)
+        putMap("site_urls", map("site_urls").apply { if (v == null) remove(name) else put(name, v) })
+    }
+
     var autoUpdate: Boolean
         get() = p.getBoolean("auto_update", true)
         set(v) { p.edit().putBoolean("auto_update", v).apply() }
@@ -65,4 +72,16 @@ class Store(ctx: Context) {
     var lastUpdateCheck: Long
         get() = p.getLong("last_update_check", 0)
         set(v) { p.edit().putLong("last_update_check", v).apply() }
+
+    /** Point the scrapers at this store's sign-in token and site URLs. */
+    fun bindScrapers() {
+        Scrapers.terraToken = { terraToken }
+        Scrapers.urls = { siteUrl(it) }
+    }
+}
+
+/** "example.com/" → "https://example.com"; blank → null. */
+fun normalizeUrl(url: String?): String? {
+    val t = url?.trim()?.trimEnd('/')?.takeIf { it.isNotEmpty() } ?: return null
+    return if (Regex("^https?://", RegexOption.IGNORE_CASE).containsMatchIn(t)) t else "https://$t"
 }
