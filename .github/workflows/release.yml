@@ -23,10 +23,12 @@ jobs:
       - name: Version
         id: v
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then NAME="${GITHUB_REF_NAME#v}"; else NAME="1.0.${GITHUB_RUN_NUMBER}"; fi
+          # +100: this repo was recreated (run numbers restarted); the old one reached 1.0.18
+          CODE=$((GITHUB_RUN_NUMBER + 100))
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then NAME="${GITHUB_REF_NAME#v}"; else NAME="1.0.${CODE}"; fi
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "VERSION_NAME=$NAME" >> "$GITHUB_ENV"
-          echo "VERSION_CODE=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$CODE" >> "$GITHUB_ENV"
 
       - name: Decode keystore (optional)
         env:
