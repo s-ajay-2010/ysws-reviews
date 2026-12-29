@@ -14,20 +14,23 @@ Android review-queue tracker for Hack Club YSWS programs, ported from the deskto
     (Settings → Notifications / Homepage / Updates sub-pages).
   - `QueueWidget.kt` — three widgets: Programs (`QueueWidget`), Sites (`SitesWidget`), One YSWS (`SingleWidget`, picked in
     `WidgetConfigActivity.kt`); rows come from the `WidgetRows` RemoteViewsService.
-  - `Updater.kt` — self-update from `releases/latest` of this repo via PackageInstaller (needs the repo to be public).
-- `.github/workflows/release.yml` — builds on every push to `main`, tags `v1.0.<run_number>` (= versionCode), publishes the APK.
+  - `Updater.kt` — self-update via PackageInstaller from `releases/latest` of the public, releases-only repo
+    `s-ajay-2010/ysws-queue-releases` (this source repo stays private).
+- `.github/workflows/release.yml` — builds on every push to `main`, tags `v1.0.<run_number>` (= versionCode), publishes the APK
+  here and (when the `RELEASES_TOKEN` secret is set) to `s-ajay-2010/ysws-queue-releases`. Fails if the signing secrets are missing.
 
 ## Build locally
 Needs JDK 17+ and the Android SDK (platform 35). On Arch: `sudo pacman -S jdk17-openjdk` and install the SDK
 (e.g. `android-sdk-cmdline-tools-latest` from AUR, then `sdkmanager "platforms;android-35" "build-tools;35.0.0"`).
 Set `sdk.dir` in `local.properties`, then:
-`KEYSTORE_FILE=signing/release.jks KEYSTORE_PASSWORD=ysws-queue KEY_ALIAS=release KEY_PASSWORD=ysws-queue ./gradlew assembleRelease`
+`P=$(cat ~/.config/ysws-queue/release.jks.password); KEYSTORE_FILE=~/.config/ysws-queue/release.jks KEYSTORE_PASSWORD=$P KEY_ALIAS=release KEY_PASSWORD=$P ./gradlew assembleRelease`
+(The signing key is no longer in the repo; its only copy is `~/.config/ysws-queue/`, plus the Actions secrets.)
 
-## Open work (as of v1.0.15)
-Making the repo public so the app can update itself:
-1. Run `./scripts/setup-signing.sh` (copies the existing key into Actions secrets, backs it up to `~/.config/ysws-queue/`). Not done yet.
-2. Then delete `signing/release.jks` from the repo AND its whole history (e.g. `git filter-repo --path signing/release.jks --invert-paths`),
-   force-push, and change the workflow's no-secrets fallback to fail instead of using the committed key.
-3. Only then make the repo public. Never make it public while the key is in history.
+## Self-update setup (as of 2026-12-29)
+The source repo stays private (don't make it public). Done: signing key moved to Actions secrets + `~/.config/ysws-queue/`,
+purged from history, workflow fallback now fails. Remaining:
+1. Create the public repo `s-ajay-2010/ysws-queue-releases` with one commit on `main` (a README); it holds only releases.
+2. Create a fine-grained PAT with Contents: read/write on that repo only, and save it as the `RELEASES_TOKEN` Actions secret here.
+3. Push to `main`; install that build once by hand (older builds poll the private repo and get 404), after which it updates itself.
 
 Keep the same signing key, or every install needs an uninstall (and logins are lost).

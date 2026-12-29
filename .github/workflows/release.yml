@@ -57,3 +57,26 @@ jobs:
           name: YSWS Queue ${{ steps.v.outputs.name }}
           files: ysws-queue-*.apk
           make_latest: true
+
+      # The app's self-updater reads this public, releases-only repo (the source repo stays private).
+      # Skipped until the RELEASES_TOKEN secret exists (fine-grained PAT: Contents read/write on that repo only).
+      - name: Check for releases token
+        id: pub
+        env:
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if [ -n "$RELEASES_TOKEN" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"
+          else echo "::warning::RELEASES_TOKEN not set; the app's self-updater won't see this release"; fi
+
+      - name: Publish to public releases repo
+        if: steps.pub.outputs.ok == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: s-ajay-2010/ysws-queue-releases
+          token: ${{ secrets.RELEASES_TOKEN }}
+          target_commitish: main
+          tag_name: v${{ steps.v.outputs.name }}
+          name: YSWS Queue ${{ steps.v.outputs.name }}
+          body: Signed APK of YSWS Queue ${{ steps.v.outputs.name }}.
+          files: ysws-queue-*.apk
+          make_latest: true
