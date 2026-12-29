@@ -3,7 +3,6 @@ name: Build & release APK
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
@@ -23,13 +22,21 @@ jobs:
 
       - name: Version
         id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          # +100: this repo was recreated (run numbers restarted); the old one reached 1.0.18
+          # The version name comes from version.txt; bump it to ship a release.
+          NAME=$(tr -d ' \n' < version.txt)
+          # versionCode only has to keep growing (+100: this repo was recreated; the old one reached 18)
           CODE=$((GITHUB_RUN_NUMBER + 100))
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then NAME="${GITHUB_REF_NAME#v}"; else NAME="1.0.${CODE}"; fi
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "VERSION_NAME=$NAME" >> "$GITHUB_ENV"
           echo "VERSION_CODE=$CODE" >> "$GITHUB_ENV"
+          if [ "$GITHUB_EVENT_NAME" = push ] && ! gh release view "v$NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_EVENT_NAME" = push ]; then
+            echo "::notice::v$NAME is already released; bump version.txt to publish this build"
+          fi
 
       - name: Decode keystore (optional)
         env:
@@ -54,8 +61,8 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "ysws-queue-${{ steps.v.outputs.name }}.apk"
 
       - name: Release
-        # Pull requests only build, to check that the change compiles
-        if: github.event_name != 'pull_request'
+        # Only pushes to main that bump version.txt publish a release; everything else just builds
+        if: steps.v.outputs.release == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.v.outputs.name }}
