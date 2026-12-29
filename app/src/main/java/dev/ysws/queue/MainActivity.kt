@@ -37,10 +37,16 @@ import androidx.compose.material.icons.outlined.RateReview
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -73,7 +79,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private data class TabDef(val label: String, val icon: ImageVector)
-private val TABS = listOf(TabDef("Reviews", Icons.Outlined.RateReview), TabDef("Logins", Icons.Outlined.Key), TabDef("Pings", Icons.Outlined.NotificationsActive))
+private val TABS = listOf(TabDef("Reviews", Icons.Outlined.RateReview), TabDef("Logins", Icons.Outlined.Key), TabDef("Settings", Icons.Outlined.Settings))
 
 @Composable
 fun App() {
@@ -84,6 +90,7 @@ fun App() {
     var updated by remember { mutableLongStateOf(store.updated) }
     var loading by remember { mutableStateOf(false) }
     var tab by remember { mutableIntStateOf(0) }
+    var hidden by remember { mutableStateOf(store.hidden) }
 
     fun refresh() {
         if (loading) return
@@ -100,9 +107,9 @@ fun App() {
         TopTabs(tab) { tab = it }
         Box(Modifier.weight(1f)) {
             when (tab) {
-                0 -> Reviews(rows, updated, loading, ::refresh)
+                0 -> Reviews(rows.filter { it.key !in hidden }, updated, loading, ::refresh)
                 1 -> Logins(store) { refresh() }
-                2 -> Pings(store, rows)
+                2 -> Settings(store, rows) { hidden = store.hidden; QueueWidget.update(ctx) }
             }
         }
     }
@@ -364,5 +371,81 @@ fun LifecycleResume(onResume: () -> Unit) {
         val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) cb() }
         owner.lifecycle.addObserver(obs)
         onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+}
+
+
+/** Settings: a list of options, each opening its own page (Caelestia's nexus-style sub pages). */
+@Composable
+fun Settings(store: Store, rows: List<Row>, onHiddenChanged: () -> Unit) {
+    var page by rememberSaveable { mutableStateOf<String?>(null) }
+    BackHandler(enabled = page != null) { page = null }
+    when (page) {
+        "notifications" -> SubPage("Notifications", { page = null }) { Pings(store, rows) }
+        "homepage" -> SubPage("Homepage", { page = null }) { Homepage(store, rows, onHiddenChanged) }
+        else -> {
+            val cs = MaterialTheme.colorScheme
+            val shown = rows.map { it.key }.distinct().count { it !in store.hidden }
+            val total = rows.map { it.key }.distinct().size
+            LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                item { SectionHeader("Settings", first = true) }
+                item {
+                    GroupRow(first = true, last = false, onClick = { page = "notifications" }) {
+                        Icon(Icons.Outlined.NotificationsActive, null, tint = cs.onSurfaceVariant)
+                        RowText("Notifications", "${store.pings.size} pinged · check intervals", Modifier.weight(1f))
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = cs.onSurfaceVariant)
+                    }
+                }
+                item {
+                    GroupRow(first = false, last = true, onClick = { page = "homepage" }) {
+                        Icon(Icons.Outlined.Dashboard, null, tint = cs.onSurfaceVariant)
+                        RowText("Homepage", if (total == 0) "Choose which YSWS show on Reviews" else "$shown of $total YSWS shown", Modifier.weight(1f))
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = cs.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SubPage(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(4.dp, 8.dp, 12.dp, 0.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = cs.onSurface) }
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium, color = cs.onSurface)
+        }
+        Box(Modifier.weight(1f)) { content() }
+    }
+}
+
+/** Which YSWS programs appear on the Reviews homepage and the widget. */
+@Composable
+fun Homepage(store: Store, rows: List<Row>, onChanged: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    var hidden by remember { mutableStateOf(store.hidden) }
+    val bySite = rows.distinctBy { it.key }.groupBy { it.site }
+    fun set(k: String, show: Boolean) { hidden = if (show) hidden - k else hidden + k; store.hidden = hidden; onChanged() }
+    LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (bySite.isEmpty()) item {
+            Text("Sign in and refresh to list your YSWS programs.", style = MaterialTheme.typography.bodySmall, color = cs.outline,
+                modifier = Modifier.padding(12.dp))
+        }
+        bySite.entries.forEachIndexed { si, (site, list) ->
+            item(key = "h$site") { SectionHeader(site, first = si == 0) }
+            itemsIndexed(list, key = { _, r -> r.key }) { i, r ->
+                val on = r.key !in hidden
+                GroupRow(first = i == 0, last = i == list.lastIndex, onClick = { set(r.key, !on) }) {
+                    RowText(if (r.site == r.program) r.site else r.program,
+                        if (r.error != null && r.stages.isEmpty()) "Couldn't load" else "${r.pending.coerceAtLeast(0)} pending", Modifier.weight(1f))
+                    Switch(checked = on, onCheckedChange = { set(r.key, it) })
+                }
+            }
+        }
+        item {
+            Text("Hidden YSWS are still checked and can still notify you.", style = MaterialTheme.typography.bodySmall,
+                color = cs.outline, modifier = Modifier.padding(12.dp, 10.dp))
+        }
     }
 }

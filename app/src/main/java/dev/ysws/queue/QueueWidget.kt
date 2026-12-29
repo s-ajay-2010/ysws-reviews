@@ -34,7 +34,8 @@ class QueueWidget : AppWidgetProvider() {
             val ids = mgr.getAppWidgetIds(ComponentName(ctx, QueueWidget::class.java))
             if (ids.isEmpty()) return
             val store = Store(ctx)
-            val rows = store.rows
+            val hidden = store.hidden
+            val rows = store.rows.filter { it.key !in hidden }
             val total = rows.filter { it.error == null }.sumOf { it.pending.coerceAtLeast(0) }
             // One row per site: its total, or "!" when it couldn't load
             val sites = rows.groupBy { it.site }.map { (site, list) ->
