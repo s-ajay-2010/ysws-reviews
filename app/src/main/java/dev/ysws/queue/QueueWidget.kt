@@ -19,8 +19,8 @@ import java.util.Date
 /** A widget list entry: a site heading, or one program in that site's group. */
 data class WidgetItem(val head: Boolean, val name: String, val count: Int?, val first: Boolean = false, val last: Boolean = false)
 
-/** Caelestia-style home screen widget: header, big total, scrollable grouped per-site rows. */
-class QueueWidget : AppWidgetProvider() {
+/** Caelestia-style home screen widget: header, big total, scrollable list. This one lists every program under its site. */
+open class QueueWidget : AppWidgetProvider() {
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) = update(ctx)
 
     override fun onReceive(ctx: Context, intent: Intent) {
@@ -46,9 +46,24 @@ class QueueWidget : AppWidgetProvider() {
             }
         }
 
+        /** One row per site with its total (the compact widget). */
+        fun siteItems(store: Store): List<WidgetItem> {
+            val hidden = store.hidden
+            val sites = store.rows.filter { it.key !in hidden }.groupBy { it.site }.toList()
+            return sites.mapIndexed { i, (site, list) ->
+                val n = if (list.any { it.error != null }) null else list.sumOf { it.pending.coerceAtLeast(0) }
+                WidgetItem(false, site, n, first = i == 0, last = i == sites.lastIndex)
+            }
+        }
+
         fun update(ctx: Context) {
+            render(ctx, QueueWidget::class.java, sites = false)
+            render(ctx, SitesWidget::class.java, sites = true)
+        }
+
+        private fun render(ctx: Context, cls: Class<out QueueWidget>, sites: Boolean) {
             val mgr = AppWidgetManager.getInstance(ctx)
-            val ids = mgr.getAppWidgetIds(ComponentName(ctx, QueueWidget::class.java))
+            val ids = mgr.getAppWidgetIds(ComponentName(ctx, cls))
             if (ids.isEmpty()) return
             val store = Store(ctx)
             val hidden = store.hidden
@@ -61,7 +76,7 @@ class QueueWidget : AppWidgetProvider() {
                 v.setTextViewText(R.id.count, if (rows.isEmpty()) "–" else "$total")
                 v.setTextViewText(R.id.updated, if (store.updated > 0)
                     "updated " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(store.updated)) else "open the app to sign in")
-                val svc = Intent(ctx, WidgetRows::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                val svc = Intent(ctx, WidgetRows::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id).putExtra("sites", sites)
                 svc.data = Uri.parse(svc.toUri(Intent.URI_INTENT_SCHEME))
                 @Suppress("DEPRECATION") v.setRemoteAdapter(R.id.list, svc)
                 // Rows are tappable too (they fill in this template) and open the app
@@ -70,7 +85,7 @@ class QueueWidget : AppWidgetProvider() {
                     mutable or PendingIntent.FLAG_UPDATE_CURRENT))
                 v.setOnClickPendingIntent(R.id.root, open)
                 v.setOnClickPendingIntent(R.id.refresh, PendingIntent.getBroadcast(ctx, 1,
-                    Intent(ctx, QueueWidget::class.java).setAction(REFRESH), PendingIntent.FLAG_IMMUTABLE))
+                    Intent(ctx, cls).setAction(REFRESH), PendingIntent.FLAG_IMMUTABLE))
                 mgr.updateAppWidget(id, v)
             }
             @Suppress("DEPRECATION") mgr.notifyAppWidgetViewDataChanged(ids, R.id.list)
@@ -78,13 +93,17 @@ class QueueWidget : AppWidgetProvider() {
     }
 }
 
-/** Feeds the widget's scrollable site list. */
+/** Compact widget: one row per site. */
+class SitesWidget : QueueWidget()
+
+/** Feeds the widgets' scrollable lists. */
 class WidgetRows : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = object : RemoteViewsFactory {
         private var items = emptyList<WidgetItem>()
         private val ctx = applicationContext
         override fun onCreate() {}
-        override fun onDataSetChanged() { items = QueueWidget.items(Store(ctx)) }
+        private val sites = intent.getBooleanExtra("sites", false)
+        override fun onDataSetChanged() { items = Store(ctx).let { if (sites) QueueWidget.siteItems(it) else QueueWidget.items(it) } }
         override fun onDestroy() {}
         override fun getCount() = items.size
         override fun getViewTypeCount() = 2

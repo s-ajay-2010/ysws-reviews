@@ -13,11 +13,17 @@
             </intent-filter>
         </activity>
         <activity android:name=".LoginActivity" android:exported="false" />
-        <receiver android:name=".QueueWidget" android:exported="false">
+        <receiver android:name=".QueueWidget" android:exported="false" android:label="Reviews · Programs">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info" />
+        </receiver>
+        <receiver android:name=".SitesWidget" android:exported="false" android:label="Reviews · Sites">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_sites_info" />
         </receiver>
         <service android:name=".WidgetRows" android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
