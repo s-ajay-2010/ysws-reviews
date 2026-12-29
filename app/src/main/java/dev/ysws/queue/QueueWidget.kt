@@ -31,18 +31,12 @@ open class QueueWidget : AppWidgetProvider() {
     companion object {
         private const val REFRESH = "dev.ysws.queue.WIDGET_REFRESH"
 
-        /** Shown programs grouped by site; a site with one same-named program is a single row with no heading. */
+        /** Every shown YSWS program by its own name (not the platform it's reviewed on), as one grouped list. */
         fun items(store: Store): List<WidgetItem> {
             val hidden = store.hidden
-            return store.rows.filter { it.key !in hidden }.groupBy { it.site }.flatMap { (site, list) ->
-                fun n(r: Row) = if (r.error != null) null else r.pending.coerceAtLeast(0)
-                if (list.size == 1 && list[0].program == site) listOf(WidgetItem(false, site, n(list[0]), first = true, last = true))
-                else {
-                    val total = if (list.any { it.error != null }) null else list.sumOf { it.pending.coerceAtLeast(0) }
-                    listOf(WidgetItem(true, site, total)) + list.mapIndexed { i, r ->
-                        WidgetItem(false, r.program, n(r), first = i == 0, last = i == list.lastIndex)
-                    }
-                }
+            val list = store.rows.filter { it.key !in hidden }
+            return list.mapIndexed { i, r ->
+                WidgetItem(false, r.program, if (r.error != null) null else r.pending.coerceAtLeast(0), first = i == 0, last = i == list.lastIndex)
             }
         }
 
@@ -85,7 +79,7 @@ open class QueueWidget : AppWidgetProvider() {
                 val total = rows.filter { it.error == null }.sumOf { it.pending.coerceAtLeast(0) }
                 val v = RemoteViews(ctx.packageName, R.layout.widget)
                 if (mode == "single") {
-                    val title = when { one == null -> key?.substringAfter("/") ?: "Pick a YSWS"; one.site == one.program -> one.site; else -> "${one.site} · ${one.program}" }
+                    val title = when { one == null -> key?.substringAfter("/") ?: "Pick a YSWS"; else -> one.program }
                     v.setTextViewText(R.id.title, title)
                     v.setTextViewText(R.id.label, "waiting")
                 }
