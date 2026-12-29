@@ -5,6 +5,7 @@
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
         <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_review" android:tint="@color/w_primary"/>
         <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="8dp"
+            android:id="@+id/title" android:maxLines="1" android:ellipsize="end"
             android:text="Reviews" android:textColor="@color/w_on" android:textSize="16sp" android:fontFamily="@font/rubik" android:textFontWeight="600" android:textStyle="bold"/>
         <ImageView android:id="@+id/refresh" android:layout_width="30dp" android:layout_height="30dp" android:padding="6dp"
             android:src="@drawable/ic_refresh" android:tint="@color/w_dim" android:contentDescription="Refresh"/>

@@ -53,4 +53,8 @@ class Store(ctx: Context) {
 
     /** How often the background job must wake: the shortest interval any program asks for. */
     fun wakeMinutes(): Int = (pings.map { intervalFor(it) } + intervalMin).min()
+
+    /** Which program a single-YSWS widget shows. */
+    fun widgetKey(id: Int): String? = map("widget_keys").optString("$id").ifEmpty { null }
+    fun setWidgetKey(id: Int, key: String?) = putMap("widget_keys", map("widget_keys").apply { if (key == null) remove("$id") else put("$id", key) })
 }

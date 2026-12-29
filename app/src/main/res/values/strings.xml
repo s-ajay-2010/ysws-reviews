@@ -1,4 +1,5 @@
 <resources>
     <string name="widget_desc">Every program, grouped by site</string>
     <string name="widget_sites_desc">Pending reviews per site</string>
+    <string name="widget_single_desc">One YSWS program and its stages</string>
 </resources>
