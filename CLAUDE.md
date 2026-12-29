@@ -16,8 +16,10 @@ Android review-queue tracker for Hack Club YSWS programs, ported from the deskto
   - `QueueWidget.kt` — three widgets: Programs (`QueueWidget`), Sites (`SitesWidget`), One YSWS (`SingleWidget`, picked in
     `WidgetConfigActivity.kt`); rows come from the `WidgetRows` RemoteViewsService.
   - `Updater.kt` — self-update via PackageInstaller from `releases/latest` of this repo (needs the repo to be public).
-- `.github/workflows/release.yml` — builds on every push to `main`, tags `v1.0.<run_number + 100>` (= versionCode; +100 because the repo was recreated), publishes the APK.
-  Pull requests only build. Fails if the signing secrets are missing.
+- `.github/workflows/release.yml` — builds every push to `main` and every PR. A push to `main` publishes release `v<version.txt>`
+  if that tag doesn't exist yet; otherwise it only builds. Fails if the signing secrets are missing.
+- `version.txt` — the app's version name (semver). Bump it to ship. versionCode is run_number + 100 (only has to grow).
+  `Updater` compares release tags to the installed version name, so tags must stay `vMAJOR.MINOR.PATCH`.
 
 ## Build locally
 Needs JDK 17+ and the Android SDK (platform 35). On Arch: `sudo pacman -S jdk17-openjdk` and install the SDK
@@ -29,7 +31,6 @@ Set `sdk.dir` in `local.properties`, then:
 ## Repo history (2026-12-29)
 This repo was recreated from scrubbed history: the signing key and the site addresses are in no commit here.
 The old repo is `s-ajay-2010/ysws-reviews-private` (still holds the key and addresses in old objects and releases: keep it private
-or delete it). Version codes are run_number + 100 so builds here count as newer than the old repo's v1.0.18.
-New installs, and installs updating to this version, need the site URLs entered once in Settings → Sites.
+or delete it). New installs, and installs updating to this version, need the site URLs entered once in Settings → Sites.
 
 Keep the same signing key, or every install needs an uninstall (and logins are lost).
