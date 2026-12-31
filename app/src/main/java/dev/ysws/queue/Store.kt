@@ -19,12 +19,12 @@ class Store(ctx: Context) {
 
     /** Program keys ("Site/Program") that ping when their queue changes. */
     var pings: Set<String>
-        get() = p.getStringSet("pings", emptySet())!!.toSet()
+        get() = p.getStringSet("pings", null)?.toSet() ?: emptySet()
         set(v) { p.edit().putStringSet("pings", v).apply() }
 
     /** Program keys hidden from the Reviews homepage (and widget). */
     var hidden: Set<String>
-        get() = p.getStringSet("hidden", emptySet())!!.toSet()
+        get() = p.getStringSet("hidden", null)?.toSet() ?: emptySet()
         set(v) { p.edit().putStringSet("hidden", v).apply() }
 
     /** "any" = ping on every change, "up" = only when the queue grows. */
