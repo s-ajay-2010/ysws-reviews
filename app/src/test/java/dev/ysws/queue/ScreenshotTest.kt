@@ -16,7 +16,8 @@ import org.junit.Test
 
 /**
  * README screenshots: the app's real screens drawn with made-up sample queues.
- * Record with `./gradlew recordPaparazziDebug`; images land in app/src/test/snapshots/images/.
+ * Record with `./gradlew recordPaparazziDebug` (or run the "README screenshots" workflow); images land in
+ * app/src/test/snapshots/images/. The README uses copies in docs/screenshots/.
  */
 class ScreenshotTest {
     @get:Rule

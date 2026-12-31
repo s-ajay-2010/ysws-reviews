@@ -32,6 +32,8 @@ with the maintainer.
 - `CHANGELOG.md` — release notes, one `## <version>` section per release, written for the user (what changed, not how).
   CI publishes that section as the GitHub release notes and refuses to release a version without one.
 - `scripts/setup-signing.sh` — puts a keystore into a repo's Actions secrets.
+- `app/src/test/.../ScreenshotTest.kt` + `.github/workflows/screenshots.yml` — Paparazzi renders of the real screens with
+  sample data, for the README (`docs/screenshots/`). Run the "README screenshots" workflow, download its artifact, copy in.
 
 ## Build locally
 See README.md. Debug: `./gradlew assembleDebug`. Release: set `KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`,

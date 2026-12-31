@@ -3,8 +3,6 @@ name: README screenshots
 # Renders the app's screens with sample data (Paparazzi, no emulator) and uploads them as an artifact.
 on:
   workflow_dispatch:
-  push:
-    branches: [readme-screenshots]
 
 jobs:
   record:

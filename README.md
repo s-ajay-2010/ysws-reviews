@@ -6,8 +6,8 @@ styled after the [Caelestia](https://github.com/caelestia-dots/shell) desktop sh
 
 <p align="center">
   <img src="docs/screenshots/reviews.png" width="32%" alt="Reviews tab with sample queues">
+  <img src="docs/screenshots/reviews-states.png" width="32%" alt="An expired session, an unreachable site and a clear queue">
   <img src="docs/screenshots/notifications.png" width="32%" alt="Notification settings">
-  <img src="docs/screenshots/settings.png" width="32%" alt="Settings">
 </p>
 
 <sub>Screens rendered from the app's own UI code with made-up sample queues.</sub>
@@ -33,7 +33,6 @@ Queue does the checking in the background and tells you.
 It currently supports **Ari**. No site address is built into the app: you enter it yourself, and it stays on your phone.
 
 <p align="center">
-  <img src="docs/screenshots/reviews-states.png" width="32%" alt="Expired session, unreachable site and a clear queue">
   <img src="docs/screenshots/appearance.png" width="32%" alt="Appearance settings">
 </p>
 
