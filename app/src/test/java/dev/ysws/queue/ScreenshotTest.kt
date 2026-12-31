@@ -66,7 +66,7 @@ class ScreenshotTest {
     }
 
     @Test fun notifications() = paparazzi.snapshot {
-        val store = Store(LocalContext.current).apply { pings = setOf("Ari/Hackpad", "Ari/Sprig") }
+        val store = Store(LocalContext.current)
         Screen(2) { SubPage("Notifications", {}) { Pings(store, sample) } }
     }
 }
