@@ -45,7 +45,7 @@ jobs:
             echo "::notice::v$NAME is already released; bump version.txt to publish this build"
           fi
 
-      - name: Decode keystore (optional)
+      - name: Decode keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -55,17 +55,20 @@ jobs:
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
             { echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"; echo "KEY_ALIAS=$KEY_ALIAS"; echo "KEY_PASSWORD=$KEY_PASSWORD"; } >> "$GITHUB_ENV"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          elif [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            # Pull requests from forks get no secrets: build unsigned, just to check that the change compiles
+            echo "::notice::No signing key available; building an unsigned APK"
           else
             echo "::error::KEYSTORE_BASE64 secret is not set; refusing to sign with an unknown key"
             exit 1
           fi
-          echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
       - name: Build
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
-          cp app/build/outputs/apk/release/app-release.apk "ysws-queue-${{ steps.v.outputs.name }}.apk"
+          cp app/build/outputs/apk/release/app-release*.apk "ysws-queue-${{ steps.v.outputs.name }}.apk"
 
       - name: Release
         # Only pushes to main that bump version.txt publish a release; everything else just builds
