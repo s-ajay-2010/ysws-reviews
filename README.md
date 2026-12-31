@@ -53,3 +53,6 @@ Pull requests from forks don't get secrets, so they build an unsigned APK only t
 Issues and pull requests are welcome. Please keep site addresses, cookies, tokens and keys out of commits and issues.
 Version bumps follow: a new feature → minor (`1.x+1.0`); a fix or UI tweak → patch (`1.x.y+1`); a major change → major.
 Add a `CHANGELOG.md` entry for anything user-visible.
+
+## License
+MIT (see `LICENSE`). The bundled Rubik font is under the SIL Open Font License (`licenses/Rubik-OFL.txt`).
