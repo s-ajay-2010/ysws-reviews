@@ -29,7 +29,8 @@ object Updater {
         @Suppress("DEPRECATION") return if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode else pi.versionCode.toLong()
     }
 
-    fun currentName(ctx: Context): String = ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?"
+    fun currentName(ctx: Context): String =
+        runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0)?.versionName }.getOrNull() ?: "?"
 
     /** "v1.1.0" → [1, 1, 0]. */
     private fun parts(v: String) = v.trim().removePrefix("v").split('.').map { p -> p.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }

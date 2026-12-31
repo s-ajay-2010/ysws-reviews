@@ -29,7 +29,7 @@ class Store(ctx: Context) {
 
     /** "any" = ping on every change, "up" = only when the queue grows. */
     var pingMode: String
-        get() = p.getString("ping_mode", "any")!!
+        get() = (p.getString("ping_mode", "any") ?: "any")
         set(v) { p.edit().putString("ping_mode", v).apply() }
 
     var intervalMin: Int
@@ -63,7 +63,7 @@ class Store(ctx: Context) {
 
     /** "caelestia" = the desktop shell's scheme, "wallpaper" = Material You from the phone's wallpaper. */
     var palette: String
-        get() = p.getString("palette", "caelestia")!!
+        get() = (p.getString("palette", "caelestia") ?: "caelestia")
         set(v) { p.edit().putString("palette", v).apply() }
 
     var autoUpdate: Boolean
